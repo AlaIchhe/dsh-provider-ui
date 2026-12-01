@@ -3,15 +3,21 @@
  *
  * DSH composer slots live inside a containing block that clips fixed overlays;
  * popovers portal into `document.body` when `react-dom` is available from the
- * host module loader, and fall back to inline rendering in headless tests.
+ * host module loader (or supplied directly via `setCreatePortal`), and fall
+ * back to inline rendering in headless tests.
  */
 import type React from 'react';
 
 export type OptionalRequire = (id: string) => unknown;
-type CreatePortalFn = (children: React.ReactNode, container: Element) => React.ReactPortal;
+export type CreatePortalFn = (children: React.ReactNode, container: Element) => React.ReactPortal;
 
+let directCreatePortal: CreatePortalFn | undefined;
 let optionalRequire: OptionalRequire | undefined;
 let resolvedCreatePortal: CreatePortalFn | null | undefined;
+
+export function setCreatePortal(fn: CreatePortalFn | undefined): void {
+  directCreatePortal = fn;
+}
 
 export function setPortalRequire(fn: OptionalRequire | undefined): void {
   optionalRequire = fn;
@@ -19,8 +25,9 @@ export function setPortalRequire(fn: OptionalRequire | undefined): void {
 }
 
 function getCreatePortal(): CreatePortalFn | null {
-  if (resolvedCreatePortal !== undefined) return resolvedCreatePortal;
   if (typeof document === 'undefined' || !document.body) return null;
+  if (typeof directCreatePortal === 'function') return directCreatePortal;
+  if (resolvedCreatePortal !== undefined) return resolvedCreatePortal;
   try {
     const mod = optionalRequire?.('react-dom') as
       | { createPortal?: CreatePortalFn; default?: { createPortal?: CreatePortalFn } }

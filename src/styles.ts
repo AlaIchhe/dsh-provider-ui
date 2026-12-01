@@ -3,12 +3,15 @@
  *
  * Uses only DSH's existing `--dsw-alias-*` semantic tokens — no custom token
  * system and no plugin-specific identifiers. Multiple plugins sharing the same
- * major style version reuse a single `<style>` element via reference counting.
+ * major style version reuse a single `<style>` element via reference counting,
+ * and newer minor revisions upgrade the shared sheet in place.
  */
 
 export const PROVIDER_UI_STYLE_VERSION = 'v1';
+export const PROVIDER_UI_STYLE_REVISION = 2;
 const STYLE_ATTR = 'data-dpui-style';
 const REF_ATTR = 'data-dpui-refs';
+const REV_ATTR = 'data-dpui-rev';
 
 export const PROVIDER_UI_STYLES = `
 [data-dpui="v1"] {
@@ -20,6 +23,7 @@ export const PROVIDER_UI_STYLES = `
 }
 .dpui-shell {
   max-width: 760px;
+  box-sizing: border-box;
 }
 .dpui-header {
   display: flex;
@@ -82,6 +86,13 @@ export const PROVIDER_UI_STYLES = `
   opacity: .45;
   cursor: not-allowed;
 }
+.dpui-tabpanel {
+  display: grid;
+  gap: 12px;
+}
+.dpui-tabpanel[hidden] {
+  display: none;
+}
 .dpui-segmented {
   display: inline-flex;
   align-items: center;
@@ -90,6 +101,7 @@ export const PROVIDER_UI_STYLES = `
   border-radius: 8px;
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .22));
   background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, .08));
+  box-sizing: border-box;
 }
 .dpui-seg-btn {
   border: 1px solid transparent;
@@ -107,13 +119,19 @@ export const PROVIDER_UI_STYLES = `
 .dpui-seg-btn:hover:not(:disabled) {
   color: var(--dsw-alias-label-primary, inherit);
 }
-.dpui-seg-btn[aria-selected="true"] {
+.dpui-seg-btn[aria-selected="true"],
+.dpui-seg-btn[aria-checked="true"] {
   background: var(--dsw-alias-bg-layer-1, rgba(128, 128, 128, .18));
   border-color: var(--dsw-alias-border-l1, rgba(128, 128, 128, .22));
   color: var(--dsw-alias-label-primary, inherit);
   font-weight: 600;
 }
+.dpui-seg-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
 .dpui-card {
+  box-sizing: border-box;
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .22));
   border-radius: 10px;
   padding: 12px 14px;
@@ -163,9 +181,13 @@ export const PROVIDER_UI_STYLES = `
   line-height: 1.5;
 }
 .dpui-kv-label {
+  flex: none;
   color: var(--dsw-alias-label-secondary, inherit);
 }
 .dpui-kv-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
   color: var(--dsw-alias-label-primary, inherit);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
@@ -187,6 +209,11 @@ export const PROVIDER_UI_STYLES = `
   font-weight: 500;
   cursor: pointer;
   transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+.dpui-btn[data-size="sm"] {
+  padding: 3px 8px;
+  min-height: 24px;
+  font-size: 11px;
 }
 .dpui-btn:hover:not(:disabled) {
   background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, .12));
@@ -284,7 +311,16 @@ export const PROVIDER_UI_STYLES = `
 .dpui-dot[data-tone="warn"] { background: var(--dsw-alias-state-warn-primary, #d99b28); }
 .dpui-dot[data-tone="error"] { background: var(--dsw-alias-state-error-primary, #e5534b); }
 .dpui-dot[data-tone="brand"] { background: var(--dsw-alias-brand-primary, #1677ff); }
+@keyframes dpui-busy-pulse {
+  0%, 100% {
+    border-left-color: var(--dsw-alias-brand-primary, #1677ff);
+  }
+  50% {
+    border-left-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #1677ff) 32%, transparent);
+  }
+}
 .dpui-notice {
+  box-sizing: border-box;
   margin: 0;
   padding: 9px 12px;
   border-radius: 9px;
@@ -299,10 +335,14 @@ export const PROVIDER_UI_STYLES = `
   border-left-color: var(--dsw-alias-state-success-primary, #25b879);
   background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #25b879) 10%, transparent);
 }
-.dpui-notice[data-kind="warn"],
-.dpui-notice[data-kind="busy"] {
+.dpui-notice[data-kind="warn"] {
   border-left-color: var(--dsw-alias-state-warn-primary, #d99b28);
   background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d99b28) 10%, transparent);
+}
+.dpui-notice[data-kind="busy"] {
+  border-left-color: var(--dsw-alias-brand-primary, #1677ff);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #1677ff) 12%, transparent);
+  animation: dpui-busy-pulse 1.8s ease-in-out infinite;
 }
 .dpui-notice[data-kind="error"] {
   border-left-color: var(--dsw-alias-state-error-primary, #e5534b);
@@ -311,6 +351,7 @@ export const PROVIDER_UI_STYLES = `
 .dpui-field {
   display: grid;
   gap: 4px;
+  min-width: 0;
 }
 .dpui-field-label {
   font-size: 12px;
@@ -325,7 +366,12 @@ export const PROVIDER_UI_STYLES = `
 .dpui-field-desc[data-error="true"] {
   color: var(--dsw-alias-state-error-primary, #e5534b);
 }
-.dpui-input {
+.dpui-field-desc[data-warn="true"] {
+  color: var(--dsw-alias-state-warn-primary, #d99b28);
+}
+.dpui-input,
+.dpui-textarea,
+.dpui-select {
   width: 100%;
   box-sizing: border-box;
   padding: 6px 10px;
@@ -337,14 +383,34 @@ export const PROVIDER_UI_STYLES = `
   font: inherit;
   font-size: 12px;
 }
-.dpui-input[aria-invalid="true"] {
+.dpui-textarea {
+  min-height: 72px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.dpui-input[aria-invalid="true"],
+.dpui-textarea[aria-invalid="true"],
+.dpui-select[aria-invalid="true"] {
   border-color: var(--dsw-alias-state-error-primary, #e5534b);
 }
-.dpui-input:disabled {
+.dpui-input:disabled,
+.dpui-textarea:disabled,
+.dpui-select:disabled {
   opacity: .55;
   cursor: not-allowed;
 }
+.dpui-secret-wrap {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dpui-secret-wrap .dpui-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .dpui-switch-row {
+  box-sizing: border-box;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -353,6 +419,12 @@ export const PROVIDER_UI_STYLES = `
   border-radius: 8px;
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .22));
   background: var(--dsw-alias-bg-layer-1, transparent);
+}
+.dpui-switch-row label.dpui-field-label {
+  cursor: pointer;
+}
+.dpui-switch-row[data-disabled="true"] label.dpui-field-label {
+  cursor: not-allowed;
 }
 .dpui-switch {
   flex: none;
@@ -367,12 +439,11 @@ export const PROVIDER_UI_STYLES = `
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: background 140ms ease, border-color 140ms ease;
 }
 .dpui-switch[aria-checked="true"] {
   background: var(--dsw-alias-state-success-primary, #25b879);
   border-color: var(--dsw-alias-state-success-primary, #25b879);
-  justify-content: flex-end;
 }
 .dpui-switch:disabled {
   opacity: .5;
@@ -382,10 +453,16 @@ export const PROVIDER_UI_STYLES = `
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--dsw-alias-bg-base, #ffffff);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .24);
+  transform: translateX(0);
+  transition: transform 140ms ease;
+}
+.dpui-switch[aria-checked="true"] .dpui-switch-thumb {
+  transform: translateX(14px);
 }
 .dpui-dirty-bar {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -396,21 +473,40 @@ export const PROVIDER_UI_STYLES = `
   border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, .28));
   background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, .1));
 }
+.dpui-dirty-bar[data-sticky="true"] {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  backdrop-filter: blur(8px);
+}
 .dpui-grid-2 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 10px;
 }
 .dpui-code {
+  box-sizing: border-box;
   display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 11px;
   line-height: 1.5;
+  white-space: pre-wrap;
   word-break: break-all;
   padding: 6px 8px;
   border-radius: 6px;
   background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, .12));
   color: var(--dsw-alias-label-primary, inherit);
   user-select: all;
+}
+.dpui-code-wrap {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dpui-code-wrap .dpui-code {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .dpui-model-list {
   display: grid;
@@ -422,6 +518,13 @@ export const PROVIDER_UI_STYLES = `
   max-height: 360px;
   overflow-y: auto;
   padding-right: 2px;
+}
+.dpui-model-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .dpui-model-group {
   display: grid;
@@ -436,6 +539,7 @@ export const PROVIDER_UI_STYLES = `
   color: var(--dsw-alias-label-primary, inherit);
 }
 .dpui-model-row {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -506,8 +610,14 @@ export const PROVIDER_UI_STYLES = `
   cursor: pointer;
   transition: background 120ms ease, border-color 120ms ease;
 }
-.dpui-pill:hover {
+.dpui-pill:not([data-interactive="false"]):hover {
   background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, .12));
+}
+.dpui-pill[data-interactive="false"] {
+  cursor: default;
+}
+.dpui-pill[data-stale="true"] {
+  opacity: .72;
 }
 .dpui-pill[data-tone="warn"] {
   border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d99b28) 50%, transparent);
@@ -524,7 +634,15 @@ export const PROVIDER_UI_STYLES = `
 .dpui-pill-value {
   font-variant-numeric: tabular-nums;
 }
+.dpui-pill-bars {
+  display: grid;
+  gap: 2px;
+}
+.dpui-pill-bars[data-sparse="true"] {
+  gap: 3px;
+}
 .dpui-popover {
+  box-sizing: border-box;
   position: fixed;
   z-index: 10000;
   width: min(320px, calc(100vw - 24px));
@@ -541,19 +659,29 @@ export const PROVIDER_UI_STYLES = `
   font-size: 12px;
   line-height: 1.5;
 }
-[data-dpui="v1"] button:focus-visible,
-[data-dpui="v1"] a:focus-visible,
-[data-dpui="v1"] input:focus-visible,
+[data-dpui="v1"] :is(button, a, input, select, textarea):focus-visible,
 .dpui-pill:focus-visible,
-.dpui-popover button:focus-visible {
+.dpui-popover :is(button, a, input, select, textarea):focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary, #4a90e2);
   outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-dpui="v1"] *,
+  .dpui-pill,
+  .dpui-pill *,
+  .dpui-popover,
+  .dpui-popover * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 `;
 
 /**
  * Mount the shared stylesheet into `document.head` with reference counting.
  * Safe to call from multiple plugins on the same page; returns a disposer.
+ * Newer style revisions within the same major version upgrade the sheet in place.
  */
 export function mountProviderUiStyles(): () => void {
   if (typeof document === 'undefined' || !document.head || typeof document.createElement !== 'function') {
@@ -568,11 +696,17 @@ export function mountProviderUiStyles(): () => void {
     el = document.createElement('style');
     el.setAttribute(STYLE_ATTR, PROVIDER_UI_STYLE_VERSION);
     el.setAttribute(REF_ATTR, '1');
+    el.setAttribute(REV_ATTR, String(PROVIDER_UI_STYLE_REVISION));
     el.textContent = PROVIDER_UI_STYLES;
     document.head.appendChild(el);
   } else {
     const next = (Number.parseInt(el.getAttribute(REF_ATTR) ?? '0', 10) || 0) + 1;
     el.setAttribute(REF_ATTR, String(next));
+    const existingRev = Number.parseInt(el.getAttribute(REV_ATTR) ?? '0', 10) || 0;
+    if (PROVIDER_UI_STYLE_REVISION > existingRev) {
+      el.textContent = PROVIDER_UI_STYLES;
+      el.setAttribute(REV_ATTR, String(PROVIDER_UI_STYLE_REVISION));
+    }
   }
 
   let disposed = false;

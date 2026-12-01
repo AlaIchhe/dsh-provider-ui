@@ -1,12 +1,15 @@
 export {
   PROVIDER_UI_STYLE_VERSION,
+  PROVIDER_UI_STYLE_REVISION,
   PROVIDER_UI_STYLES,
   mountProviderUiStyles,
 } from './styles.js';
 
 export {
+  setCreatePortal,
   setPortalRequire,
   renderInBodyPortal,
+  type CreatePortalFn,
   type OptionalRequire,
 } from './portal.js';
 
@@ -15,12 +18,18 @@ export {
   ConfirmButton,
   Card,
   Section,
+  Row,
+  Grid,
   Tag,
   StatusDot,
   Notice,
+  Switch,
   SwitchRow,
   Field,
   TextInput,
+  SecretInput,
+  Textarea,
+  Select,
   Chip,
   KeyValueRow,
   DirtyBar,
@@ -29,13 +38,19 @@ export {
   type ConfirmButtonProps,
   type CardProps,
   type SectionProps,
+  type RowProps,
+  type GridProps,
   type TagProps,
+  type StatusDotProps,
   type NoticeProps,
+  type SwitchProps,
   type SwitchRowProps,
   type FieldProps,
+  type SecretInputProps,
   type ChipProps,
   type KeyValueRowProps,
   type DirtyBarProps,
+  type CodeBlockProps,
 } from './components/Primitives.js';
 
 export {
@@ -56,6 +71,8 @@ export {
   QuotaProgressBar,
   ComposerQuotaPill,
   resolveQuotaTone,
+  computePopoverPosition,
+  type PopoverPosition,
   type QuotaProgressBarProps,
   type ComposerQuotaPillProps,
 } from './components/Quota.js';
@@ -73,6 +90,7 @@ export type {
   Tone,
   NoticeKind,
   ButtonVariant,
+  ButtonSize,
   TabItem,
   SegmentOption,
   ModelBadge,

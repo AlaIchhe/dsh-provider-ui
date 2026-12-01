@@ -2,11 +2,43 @@ import React from 'react';
 import { PROVIDER_UI_STYLE_VERSION, mountProviderUiStyles } from '../styles.js';
 import type { SegmentOption, TabItem } from '../types.js';
 
+function hasRenderable(value: React.ReactNode): boolean {
+  return value !== undefined && value !== null && value !== '' && value !== false;
+}
+
+function findNextEnabledIndex(
+  items: readonly { readonly disabled?: boolean }[],
+  fromIndex: number,
+  step: 1 | -1,
+): number {
+  const len = items.length;
+  if (len === 0) return -1;
+  for (let offset = 1; offset <= len; offset += 1) {
+    const idx = (fromIndex + step * offset + len) % len;
+    if (!items[idx]?.disabled) return idx;
+  }
+  return -1;
+}
+
+function findEdgeEnabledIndex(
+  items: readonly { readonly disabled?: boolean }[],
+  fromEnd: boolean,
+): number {
+  if (fromEnd) {
+    for (let i = items.length - 1; i >= 0; i -= 1) {
+      if (!items[i]?.disabled) return i;
+    }
+    return -1;
+  }
+  return items.findIndex((item) => !item.disabled);
+}
+
 export interface SegmentedControlProps<T extends string> {
   readonly options: readonly SegmentOption<T>[];
   readonly value: T;
   readonly onChange: (value: T) => void;
   readonly ariaLabel?: string;
+  readonly className?: string;
 }
 
 export function SegmentedControl<T extends string>({
@@ -14,24 +46,62 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   ariaLabel,
+  className,
 }: SegmentedControlProps<T>) {
+  const btnRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const firstEnabledIdx = findEdgeEnabledIndex(options, false);
+  const selectedIdx = options.findIndex((opt) => opt.value === value && !opt.disabled);
+  const focusableIdx = selectedIdx !== -1 ? selectedIdx : firstEnabledIdx;
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    let nextIdx = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIdx = findNextEnabledIndex(options, idx, 1);
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIdx = findNextEnabledIndex(options, idx, -1);
+    } else if (event.key === 'Home') {
+      nextIdx = findEdgeEnabledIndex(options, false);
+    } else if (event.key === 'End') {
+      nextIdx = findEdgeEnabledIndex(options, true);
+    }
+    if (nextIdx === -1) return;
+    event.preventDefault();
+    btnRefs.current[nextIdx]?.focus();
+    const target = options[nextIdx];
+    if (target && !target.disabled && target.value !== value) {
+      onChange(target.value);
+    }
+  };
+
   return (
-    <div className="dpui-segmented" role="tablist" aria-label={ariaLabel}>
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          role="tab"
-          className="dpui-seg-btn"
-          aria-selected={opt.value === value}
-          disabled={opt.disabled}
-          onClick={() => {
-            if (!opt.disabled && opt.value !== value) onChange(opt.value);
-          }}
-        >
-          {opt.label}
-        </button>
-      ))}
+    <div
+      className={className ? `dpui-segmented ${className}` : 'dpui-segmented'}
+      role="radiogroup"
+      aria-label={ariaLabel}
+    >
+      {options.map((opt, idx) => {
+        const isSelected = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            ref={(el) => {
+              btnRefs.current[idx] = el;
+            }}
+            type="button"
+            role="radio"
+            className="dpui-seg-btn"
+            aria-checked={isSelected}
+            tabIndex={idx === focusableIdx ? 0 : -1}
+            disabled={opt.disabled}
+            onClick={() => {
+              if (!opt.disabled && opt.value !== value) onChange(opt.value);
+            }}
+            onKeyDown={(e) => handleKeyDown(e, idx)}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -49,34 +119,73 @@ export function Tabs<T extends string>({
   onChange,
   ariaLabel,
 }: TabsProps<T>) {
+  const baseId = React.useId();
+  const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const firstEnabledIdx = findEdgeEnabledIndex(tabs, false);
+  const activeIdx = tabs.findIndex((tab) => tab.id === activeTab && !tab.disabled);
+  const focusableIdx = activeIdx !== -1 ? activeIdx : firstEnabledIdx;
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    let nextIdx = -1;
+    if (event.key === 'ArrowRight') {
+      nextIdx = findNextEnabledIndex(tabs, idx, 1);
+    } else if (event.key === 'ArrowLeft') {
+      nextIdx = findNextEnabledIndex(tabs, idx, -1);
+    } else if (event.key === 'Home') {
+      nextIdx = findEdgeEnabledIndex(tabs, false);
+    } else if (event.key === 'End') {
+      nextIdx = findEdgeEnabledIndex(tabs, true);
+    }
+    if (nextIdx === -1) return;
+    event.preventDefault();
+    tabRefs.current[nextIdx]?.focus();
+    const target = tabs[nextIdx];
+    if (target && !target.disabled && target.id !== activeTab) {
+      onChange(target.id);
+    }
+  };
+
   return (
     <>
       <div className="dpui-tabs" role="tablist" aria-label={ariaLabel}>
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            className="dpui-tab"
-            aria-selected={tab.id === activeTab}
-            disabled={tab.disabled}
-            onClick={() => {
-              if (!tab.disabled) onChange(tab.id);
-            }}
-          >
-            <span>{tab.label}</span>
-            {tab.badge ? <span className="dpui-tag">{tab.badge}</span> : null}
-          </button>
-        ))}
+        {tabs.map((tab, idx) => {
+          const isSelected = tab.id === activeTab;
+          return (
+            <button
+              key={tab.id}
+              ref={(el) => {
+                tabRefs.current[idx] = el;
+              }}
+              id={`${baseId}-tab-${idx}`}
+              type="button"
+              role="tab"
+              className="dpui-tab"
+              aria-selected={isSelected}
+              aria-controls={`${baseId}-panel-${idx}`}
+              tabIndex={idx === focusableIdx ? 0 : -1}
+              disabled={tab.disabled}
+              onClick={() => {
+                if (!tab.disabled) onChange(tab.id);
+              }}
+              onKeyDown={(e) => handleKeyDown(e, idx)}
+            >
+              <span>{tab.label}</span>
+              {hasRenderable(tab.badge) ? <span className="dpui-tag">{tab.badge}</span> : null}
+            </button>
+          );
+        })}
       </div>
-      {tabs.map((tab) => {
+      {tabs.map((tab, idx) => {
         const isActive = tab.id === activeTab;
         if (!isActive && !tab.keepMounted) return null;
         return (
           <div
             key={tab.id}
+            id={`${baseId}-panel-${idx}`}
             role="tabpanel"
-            style={{ display: isActive ? 'grid' : 'none', gap: '12px' }}
+            aria-labelledby={`${baseId}-tab-${idx}`}
+            className="dpui-tabpanel"
+            hidden={!isActive}
           >
             {tab.content}
           </div>
@@ -111,29 +220,37 @@ export function ProviderShell<T extends string = string>({
 }: ProviderShellProps<T>) {
   React.useEffect(() => mountProviderUiStyles(), []);
 
-  const [uncontrolledTab, setUncontrolledTab] = React.useState<T | undefined>(tabs?.[0]?.id);
-  const currentTab = activeTab ?? uncontrolledTab ?? tabs?.[0]?.id;
+  const defaultTab = tabs?.find((t) => !t.disabled)?.id ?? tabs?.[0]?.id;
+  const [uncontrolledTab, setUncontrolledTab] = React.useState<T | undefined>(defaultTab);
+  const candidateTab = activeTab ?? uncontrolledTab;
+  const currentTab =
+    candidateTab !== undefined && tabs?.some((t) => t.id === candidateTab)
+      ? candidateTab
+      : defaultTab;
 
   const handleTabChange = (next: T) => {
-    if (onTabChange) {
-      onTabChange(next);
-    } else {
+    if (activeTab === undefined) {
       setUncontrolledTab(next);
     }
+    onTabChange?.(next);
   };
+
+  const showTitle = hasRenderable(title);
+  const showSubtitle = hasRenderable(subtitle);
+  const showHeaderExtra = hasRenderable(headerExtra);
 
   return (
     <div
       className={className ? `dpui-shell ${className}` : 'dpui-shell'}
       data-dpui={PROVIDER_UI_STYLE_VERSION}
     >
-      {title || subtitle || headerExtra ? (
+      {showTitle || showSubtitle || showHeaderExtra ? (
         <header className="dpui-header">
           <div className="dpui-header-text">
-            {title ? <h2 className="dpui-title">{title}</h2> : null}
-            {subtitle ? <p className="dpui-subtitle">{subtitle}</p> : null}
+            {showTitle ? <h2 className="dpui-title">{title}</h2> : null}
+            {showSubtitle ? <p className="dpui-subtitle">{subtitle}</p> : null}
           </div>
-          {headerExtra ? <div className="dpui-row">{headerExtra}</div> : null}
+          {showHeaderExtra ? <div className="dpui-row">{headerExtra}</div> : null}
         </header>
       ) : null}
 

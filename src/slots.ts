@@ -1,3 +1,5 @@
+import type React from 'react';
+import { setCreatePortal, setPortalRequire, type CreatePortalFn, type OptionalRequire } from './portal.js';
 import { mountProviderUiStyles } from './styles.js';
 import type { EffectContextLike, SlotsServiceLike } from './types.js';
 
@@ -17,16 +19,20 @@ export interface ComposerQuotaRegistration {
   readonly order?: number;
   readonly locale?: string;
   readonly inject?: (...args: any[]) => Record<string, unknown>;
+  /** Optional host `require` function used to load `react-dom` for body-portaled popovers. */
+  readonly portalRequire?: OptionalRequire;
+  /** Optional direct `createPortal` implementation for ESM-only bundles. */
+  readonly createPortal?: CreatePortalFn;
 }
 
 /**
  * Register a provider settings panel into DSH's canonical `settings.section` slot
  * and ensure the shared stylesheet is mounted for the lifetime of `ctx`.
  */
-export function registerProviderSettings(
+export function registerProviderSettings<P = any>(
   ctx: EffectContextLike & { readonly slots: SlotsServiceLike },
   options: ProviderSettingsRegistration,
-  component: unknown,
+  component: React.ComponentType<P>,
 ): void {
   ctx.effect(() => mountProviderUiStyles(), `${options.id}: provider-ui styles`);
   ctx.effect(
@@ -51,11 +57,16 @@ export function registerProviderSettings(
 /**
  * Register a provider quota pill into DSH's canonical `conversation.input.right` slot.
  */
-export function registerComposerQuotaSlot(
+export function registerComposerQuotaSlot<P = any>(
   ctx: EffectContextLike & { readonly slots: SlotsServiceLike },
   options: ComposerQuotaRegistration,
-  component: unknown,
+  component: React.ComponentType<P>,
 ): void {
+  if (options.createPortal) {
+    setCreatePortal(options.createPortal);
+  } else if (options.portalRequire) {
+    setPortalRequire(options.portalRequire);
+  }
   ctx.effect(() => mountProviderUiStyles(), `${options.id}: provider-ui styles`);
   ctx.effect(
     () =>

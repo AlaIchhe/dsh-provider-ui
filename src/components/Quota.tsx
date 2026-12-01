@@ -1,14 +1,54 @@
 import React from 'react';
 import { renderInBodyPortal } from '../portal.js';
-import { mountProviderUiStyles } from '../styles.js';
+import { PROVIDER_UI_STYLE_VERSION, mountProviderUiStyles } from '../styles.js';
 import type { QuotaMiniBar, Tone } from '../types.js';
 import { Button, StatusDot } from './Primitives.js';
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
 
 export function resolveQuotaTone(pct: number | undefined, disabled = false): Tone {
   if (disabled || pct === undefined) return 'idle';
   if (pct <= 10) return 'error';
   if (pct <= 25) return 'warn';
   return 'ok';
+}
+
+export interface PopoverPosition {
+  readonly left: number;
+  readonly top?: number;
+  readonly bottom?: number;
+  readonly maxHeight: number;
+  readonly placement: 'above' | 'below';
+}
+
+export function computePopoverPosition(
+  rect: Pick<DOMRect, 'top' | 'bottom' | 'right'>,
+  viewportWidth: number,
+  viewportHeight: number,
+): PopoverPosition {
+  const margin = 12;
+  const gap = 8;
+  const width = Math.min(320, Math.max(200, viewportWidth - margin * 2));
+  const left = Math.max(margin, Math.min(rect.right - width, viewportWidth - width - margin));
+  const spaceAbove = Math.max(0, rect.top - gap - margin);
+  const spaceBelow = Math.max(0, viewportHeight - rect.bottom - gap - margin);
+  const cap = Math.min(420, Math.floor(viewportHeight * 0.7));
+
+  if (spaceAbove >= 180 || spaceAbove >= spaceBelow) {
+    return {
+      left,
+      bottom: Math.max(margin, viewportHeight - rect.top + gap),
+      maxHeight: Math.max(120, Math.min(cap, Math.floor(spaceAbove))),
+      placement: 'above',
+    };
+  }
+  return {
+    left,
+    top: Math.max(margin, rect.bottom + gap),
+    maxHeight: Math.max(120, Math.min(cap, Math.floor(spaceBelow))),
+    placement: 'below',
+  };
 }
 
 export interface QuotaProgressBarProps {
@@ -28,10 +68,8 @@ export function QuotaProgressBar({
   height,
   label,
 }: QuotaProgressBarProps) {
-  const clamped =
-    disabled || pct === undefined || !Number.isFinite(pct)
-      ? 0
-      : Math.max(0, Math.min(100, pct));
+  const validPct = !disabled && pct !== undefined && Number.isFinite(pct);
+  const clamped = validPct ? Math.max(0, Math.min(100, pct)) : 0;
   const resolvedTone = tone ?? resolveQuotaTone(pct, disabled);
   const h = height ?? (mini ? 4 : 6);
 
@@ -41,7 +79,7 @@ export function QuotaProgressBar({
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={pct === undefined || !Number.isFinite(pct) ? undefined : Math.round(pct)}
+      aria-valuenow={validPct ? Math.round(clamped) : undefined}
       className="dpui-progress"
       style={{
         width: mini ? '28px' : '100%',
@@ -101,17 +139,21 @@ export function ComposerQuotaPill({
   React.useEffect(() => mountProviderUiStyles(), []);
 
   const [open, setOpen] = React.useState(false);
-  const [popoverPos, setPopoverPos] = React.useState({ left: 16, bottom: 72 });
+  const openRef = React.useRef(open);
+  openRef.current = open;
+
+  const [popoverPos, setPopoverPos] = React.useState<PopoverPosition | null>(null);
   const pillRef = React.useRef<HTMLButtonElement | null>(null);
   const popoverRef = React.useRef<HTMLDivElement | null>(null);
 
   const setOpenSafe = React.useCallback(
     (next: boolean | ((prev: boolean) => boolean)) => {
-      setOpen((prev) => {
-        const resolved = typeof next === 'function' ? next(prev) : next;
-        if (resolved !== prev) onOpenChange?.(resolved);
-        return resolved;
-      });
+      const prev = openRef.current;
+      const resolved = typeof next === 'function' ? next(prev) : next;
+      if (resolved === prev) return;
+      openRef.current = resolved;
+      setOpen(resolved);
+      onOpenChange?.(resolved);
     },
     [onOpenChange],
   );
@@ -120,30 +162,34 @@ export function ComposerQuotaPill({
     const el = pillRef.current;
     if (!el || typeof window === 'undefined') return;
     const rect = el.getBoundingClientRect();
-    const width = Math.min(320, Math.max(200, window.innerWidth - 24));
-    const left = Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12));
-    const bottom = Math.max(12, window.innerHeight - rect.top + 8);
-    setPopoverPos({ left, bottom });
+    setPopoverPos(computePopoverPosition(rect, window.innerWidth, window.innerHeight));
   }, []);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    updatePopoverPosition();
+  }, [open, updatePopoverPosition]);
 
   React.useEffect(() => {
     if (!open || typeof document === 'undefined' || typeof window === 'undefined') return;
-    updatePopoverPosition();
-    const onPointerDown = (event: MouseEvent) => {
+    const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
       if (pillRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
       setOpenSafe(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenSafe(false);
+      if (event.key === 'Escape') {
+        setOpenSafe(false);
+        pillRef.current?.focus();
+      }
     };
     const onReposition = () => updatePopoverPosition();
-    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('resize', onReposition);
     window.addEventListener('scroll', onReposition, true);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', onReposition);
       window.removeEventListener('scroll', onReposition, true);
@@ -155,25 +201,38 @@ export function ComposerQuotaPill({
   const hasPopover = Boolean(children || popoverTitle || onRefresh);
   const pillTone = tone === 'warn' || tone === 'error' ? tone : undefined;
 
+  const posStyle: React.CSSProperties = popoverPos
+    ? {
+        left: `${popoverPos.left}px`,
+        ...(popoverPos.bottom !== undefined ? { bottom: `${popoverPos.bottom}px` } : {}),
+        ...(popoverPos.top !== undefined ? { top: `${popoverPos.top}px` } : {}),
+        maxHeight: `${popoverPos.maxHeight}px`,
+      }
+    : { left: '16px', bottom: '72px' };
+
   const popover =
     open && hasPopover
       ? renderInBodyPortal(
           <div
             ref={popoverRef}
             className="dpui-popover"
+            data-dpui={PROVIDER_UI_STYLE_VERSION}
+            data-placement={popoverPos?.placement ?? 'above'}
             role="dialog"
             aria-label={popoverAriaLabel ?? (typeof popoverTitle === 'string' ? popoverTitle : ariaLabel)}
-            style={{ left: `${popoverPos.left}px`, bottom: `${popoverPos.bottom}px` }}
+            style={posStyle}
           >
             <div className="dpui-row-between">
               <strong>{popoverTitle ?? label}</strong>
               <div className="dpui-row">
                 {onRefresh ? (
-                  <Button disabled={refreshing} onClick={onRefresh}>
+                  <Button size="sm" disabled={refreshing} onClick={onRefresh}>
                     {refreshing ? refreshingLabel : refreshLabel}
                   </Button>
                 ) : null}
-                <Button onClick={() => setOpenSafe(false)}>{closeLabel}</Button>
+                <Button size="sm" onClick={() => setOpenSafe(false)}>
+                  {closeLabel}
+                </Button>
               </div>
             </div>
             {children}
@@ -188,13 +247,16 @@ export function ComposerQuotaPill({
         type="button"
         className={className ? `dpui-pill ${className}` : 'dpui-pill'}
         data-tone={pillTone}
-        style={stale ? { opacity: 0.72 } : undefined}
+        data-stale={stale ? 'true' : undefined}
+        data-interactive={hasPopover ? undefined : 'false'}
         aria-label={ariaLabel}
         aria-haspopup={hasPopover ? 'dialog' : undefined}
         aria-expanded={hasPopover ? open : undefined}
         title={title ?? ariaLabel}
         onClick={() => {
-          if (hasPopover) setOpenSafe((prev) => !prev);
+          if (!hasPopover) return;
+          if (!openRef.current) updatePopoverPosition();
+          setOpenSafe((prev) => !prev);
         }}
       >
         {dot ? <StatusDot tone={tone === 'default' ? 'ok' : tone} /> : null}
@@ -203,11 +265,12 @@ export function ComposerQuotaPill({
         {bars.length > 0 ? (
           <span
             aria-hidden={true}
-            style={{ display: 'grid', gap: bars.length <= 2 ? '3px' : '2px' }}
+            className="dpui-pill-bars"
+            data-sparse={bars.length <= 2 ? 'true' : undefined}
           >
             {bars.map((bar, idx) => (
               <QuotaProgressBar
-                key={idx}
+                key={`${bar.label}-${idx}`}
                 pct={bar.pct}
                 disabled={bar.disabled}
                 tone={bar.tone}

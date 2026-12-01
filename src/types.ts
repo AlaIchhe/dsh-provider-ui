@@ -6,6 +6,8 @@ export type NoticeKind = 'info' | 'ok' | 'warn' | 'error' | 'busy';
 
 export type ButtonVariant = 'default' | 'primary' | 'danger';
 
+export type ButtonSize = 'sm' | 'md';
+
 export interface TabItem<T extends string = string> {
   readonly id: T;
   readonly label: React.ReactNode;

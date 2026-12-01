@@ -1,6 +1,6 @@
 import React from 'react';
 import type { ModelListItem } from '../types.js';
-import { Button, Tag, TextInput } from './Primitives.js';
+import { Button, Switch, Tag, TextInput } from './Primitives.js';
 
 export interface ModelListProps {
   readonly items: readonly ModelListItem[];
@@ -8,6 +8,8 @@ export interface ModelListProps {
   readonly disabled?: boolean;
   readonly hint?: React.ReactNode;
   readonly emptyText?: React.ReactNode;
+  readonly noMatchText?: React.ReactNode;
+  readonly clearSearchLabel?: React.ReactNode;
   readonly searchPlaceholder?: string;
   /** Auto-enable search box when item count exceeds this threshold. Set false to force off, true to force on. */
   readonly searchable?: boolean;
@@ -16,12 +18,17 @@ export interface ModelListProps {
   readonly refreshing?: boolean;
   readonly refreshLabel?: React.ReactNode;
   readonly refreshingLabel?: React.ReactNode;
-  readonly onSelectAll?: () => void;
-  readonly onSelectNone?: () => void;
+  /** Invoked with the currently visible (filtered) item IDs. */
+  readonly onSelectAll?: (visibleIds: readonly string[]) => void;
+  /** Invoked with the currently visible (filtered) item IDs. */
+  readonly onSelectNone?: (visibleIds: readonly string[]) => void;
   readonly selectAllLabel?: React.ReactNode;
   readonly selectNoneLabel?: React.ReactNode;
   readonly switchAriaSuffix?: string;
   readonly warning?: React.ReactNode;
+  /** Override internal scroll container height (`'none'` disables inner scrolling). */
+  readonly maxHeight?: number | string | 'none';
+  readonly className?: string;
 }
 
 export function ModelList({
@@ -30,6 +37,8 @@ export function ModelList({
   disabled = false,
   hint,
   emptyText,
+  noMatchText = 'No matching models.',
+  clearSearchLabel = 'Clear',
   searchPlaceholder = 'Search models…',
   searchable,
   searchThreshold = 8,
@@ -43,6 +52,8 @@ export function ModelList({
   selectNoneLabel = 'None',
   switchAriaSuffix = '',
   warning,
+  maxHeight,
+  className,
 }: ModelListProps) {
   const [query, setQuery] = React.useState('');
 
@@ -52,12 +63,21 @@ export function ModelList({
   const filtered = React.useMemo(() => {
     if (!trimmed) return items;
     return items.filter((item) => {
-      const hay = [item.id, item.name, item.description ?? '', item.group ?? '']
+      const hay = [
+        item.id,
+        item.name,
+        item.description ?? '',
+        item.group ?? '',
+        ...(item.badges?.map((b) => b.label) ?? []),
+        ...(item.meta ?? []),
+      ]
         .join(' ')
         .toLowerCase();
       return hay.includes(trimmed);
     });
   }, [items, trimmed]);
+
+  const visibleIds = React.useMemo(() => filtered.map((item) => item.id), [filtered]);
 
   const grouped = React.useMemo(() => {
     const hasGroups = filtered.some((item) => Boolean(item.group));
@@ -80,20 +100,32 @@ export function ModelList({
   }, [filtered]);
 
   const hasToolbar = Boolean(hint || onRefresh || onSelectAll || onSelectNone);
+  const scrollStyle: React.CSSProperties | undefined =
+    maxHeight === 'none'
+      ? { maxHeight: 'none', overflowY: 'visible' }
+      : maxHeight !== undefined
+        ? { maxHeight: typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight }
+        : undefined;
 
   return (
-    <div className="dpui-model-list">
+    <div className={className ? `dpui-model-list ${className}` : 'dpui-model-list'}>
       {hasToolbar ? (
         <div className="dpui-row-between">
           {hint ? <span className="dpui-muted">{hint}</span> : <span />}
           <div className="dpui-row">
             {onSelectAll ? (
-              <Button disabled={disabled || items.length === 0} onClick={onSelectAll}>
+              <Button
+                disabled={disabled || filtered.length === 0}
+                onClick={() => onSelectAll(visibleIds)}
+              >
                 {selectAllLabel}
               </Button>
             ) : null}
             {onSelectNone ? (
-              <Button disabled={disabled || items.length === 0} onClick={onSelectNone}>
+              <Button
+                disabled={disabled || filtered.length === 0}
+                onClick={() => onSelectNone(visibleIds)}
+              >
                 {selectNoneLabel}
               </Button>
             ) : null}
@@ -115,12 +147,21 @@ export function ModelList({
         />
       ) : null}
 
-      {filtered.length === 0 ? (
+      {items.length === 0 ? (
         <p className="dpui-muted" role="status">
           {emptyText ?? 'No models available.'}
         </p>
+      ) : filtered.length === 0 ? (
+        <div className="dpui-model-empty" role="status">
+          <p className="dpui-muted">{noMatchText}</p>
+          {trimmed ? (
+            <Button size="sm" onClick={() => setQuery('')}>
+              {clearSearchLabel}
+            </Button>
+          ) : null}
+        </div>
       ) : (
-        <div className="dpui-model-scroll">
+        <div className="dpui-model-scroll" style={scrollStyle}>
           {grouped.map((section) => (
             <section key={section.group || '_default'} className="dpui-model-group">
               {section.group ? (
@@ -141,8 +182,8 @@ export function ModelList({
                     <div className="dpui-model-info">
                       <div className="dpui-row">
                         <span className="dpui-model-name">{item.name}</span>
-                        {item.badges?.map((badge) => (
-                          <Tag key={badge.label} tone={badge.tone ?? 'ok'}>
+                        {item.badges?.map((badge, idx) => (
+                          <Tag key={`${badge.label}-${idx}`} tone={badge.tone ?? 'ok'}>
                             {badge.label}
                           </Tag>
                         ))}
@@ -158,19 +199,12 @@ export function ModelList({
                         </div>
                       ) : null}
                     </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      className="dpui-switch"
-                      aria-checked={item.enabled}
-                      aria-label={switchAriaSuffix ? `${item.name} ${switchAriaSuffix}` : item.name}
+                    <Switch
+                      checked={item.enabled}
                       disabled={rowDisabled}
-                      onClick={() => {
-                        if (!rowDisabled) onToggle(item.id, !item.enabled);
-                      }}
-                    >
-                      <span className="dpui-switch-thumb" />
-                    </button>
+                      aria-label={switchAriaSuffix ? `${item.name} ${switchAriaSuffix}` : item.name}
+                      onChange={(nextEnabled) => onToggle(item.id, nextEnabled)}
+                    />
                   </div>
                 );
               })}
@@ -180,7 +214,7 @@ export function ModelList({
       )}
 
       {warning ? (
-        <p className="dpui-field-desc" role="status" style={{ color: 'var(--dsw-alias-state-warn-primary, #d99b28)' }}>
+        <p className="dpui-field-desc" data-warn="true" role="status">
           {warning}
         </p>
       ) : null}
