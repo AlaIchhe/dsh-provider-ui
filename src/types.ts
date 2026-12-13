@@ -49,6 +49,33 @@ export interface QuotaMiniBar {
   readonly tone?: Tone;
 }
 
+/** Structural match for DSH 0.3.0 `DocumentPortalProps` from `useDocumentPortal()`. */
+export interface DocumentPortalProps {
+  readonly children?: React.ReactNode;
+  readonly onKeyDown?: (event: KeyboardEvent) => void;
+  readonly onKeyDownCapture?: (event: KeyboardEvent) => void;
+}
+
+/** Component returned by DSH 0.3.0's `useDocumentPortal()` standard prop. */
+export type DocumentPortalComponent = React.ComponentType<DocumentPortalProps>;
+
+/** Structural match for DSH 0.3.0 `DocumentViewport` from `useDocumentViewport()`. */
+export interface DocumentViewport {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Structural match for DSH 0.3.0 `SettingsSectionOwnerProps` on `settings.section`. */
+export interface SettingsSectionOwnerProps {
+  readonly close: () => void;
+}
+
+/** Structural match for DSH 0.3.0 `SettingsSectionIconOwnerProps` on `settings.section.icon`. */
+export interface SettingsSectionIconProps {
+  readonly size: number;
+  readonly active: boolean;
+}
+
 export interface SlotsServiceLike {
   inject(name: string, factory: () => () => void): () => void;
   register(meta: Record<string, unknown>, component: unknown): () => void;

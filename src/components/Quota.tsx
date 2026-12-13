@@ -1,11 +1,15 @@
-import React from 'react';
-import { renderInBodyPortal } from '../portal.js';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type React from 'react';
 import { PROVIDER_UI_STYLE_VERSION, mountProviderUiStyles } from '../styles.js';
-import type { QuotaMiniBar, Tone } from '../types.js';
+import type {
+  DocumentPortalComponent,
+  DocumentViewport,
+  QuotaMiniBar,
+  Tone,
+} from '../types.js';
 import { Button, StatusDot } from './Primitives.js';
 
-const useIsomorphicLayoutEffect =
-  typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export function resolveQuotaTone(pct: number | undefined, disabled = false): Tone {
   if (disabled || pct === undefined) return 'idle';
@@ -105,6 +109,10 @@ export interface ComposerQuotaPillProps {
   readonly miniBars?: readonly QuotaMiniBar[];
   readonly stale?: boolean;
   readonly className?: string;
+  /** Portal component returned by DSH 0.3.0's `useDocumentPortal()` slot prop. */
+  readonly portal?: DocumentPortalComponent;
+  /** Viewport snapshot returned by DSH 0.3.0's `useDocumentViewport()` slot prop. */
+  readonly viewport?: DocumentViewport;
   readonly popoverTitle?: React.ReactNode;
   readonly popoverAriaLabel?: string;
   readonly onRefresh?: () => void;
@@ -126,6 +134,8 @@ export function ComposerQuotaPill({
   miniBars,
   stale = false,
   className,
+  portal: Portal,
+  viewport,
   popoverTitle,
   popoverAriaLabel,
   onRefresh,
@@ -136,17 +146,20 @@ export function ComposerQuotaPill({
   onOpenChange,
   children,
 }: ComposerQuotaPillProps) {
-  React.useEffect(() => mountProviderUiStyles(), []);
+  useEffect(() => mountProviderUiStyles(), []);
 
-  const [open, setOpen] = React.useState(false);
-  const openRef = React.useRef(open);
+  const [open, setOpen] = useState(false);
+  const openRef = useRef(open);
   openRef.current = open;
 
-  const [popoverPos, setPopoverPos] = React.useState<PopoverPosition | null>(null);
-  const pillRef = React.useRef<HTMLButtonElement | null>(null);
-  const popoverRef = React.useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef(viewport);
+  viewportRef.current = viewport;
 
-  const setOpenSafe = React.useCallback(
+  const [popoverPos, setPopoverPos] = useState<PopoverPosition | null>(null);
+  const pillRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  const setOpenSafe = useCallback(
     (next: boolean | ((prev: boolean) => boolean)) => {
       const prev = openRef.current;
       const resolved = typeof next === 'function' ? next(prev) : next;
@@ -158,19 +171,22 @@ export function ComposerQuotaPill({
     [onOpenChange],
   );
 
-  const updatePopoverPosition = React.useCallback(() => {
+  const updatePopoverPosition = useCallback(() => {
     const el = pillRef.current;
-    if (!el || typeof window === 'undefined') return;
+    if (!el) return;
+    const vw = viewportRef.current?.width ?? (typeof window !== 'undefined' ? window.innerWidth : undefined);
+    const vh = viewportRef.current?.height ?? (typeof window !== 'undefined' ? window.innerHeight : undefined);
+    if (vw === undefined || vh === undefined) return;
     const rect = el.getBoundingClientRect();
-    setPopoverPos(computePopoverPosition(rect, window.innerWidth, window.innerHeight));
+    setPopoverPos(computePopoverPosition(rect, vw, vh));
   }, []);
 
   useIsomorphicLayoutEffect(() => {
-    if (!open || typeof window === 'undefined') return;
+    if (!open) return;
     updatePopoverPosition();
-  }, [open, updatePopoverPosition]);
+  }, [open, viewport?.width, viewport?.height, updatePopoverPosition]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!open || typeof document === 'undefined' || typeof window === 'undefined') return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
@@ -210,35 +226,35 @@ export function ComposerQuotaPill({
       }
     : { left: '16px', bottom: '72px' };
 
-  const popover =
-    open && hasPopover
-      ? renderInBodyPortal(
-          <div
-            ref={popoverRef}
-            className="dpui-popover"
-            data-dpui={PROVIDER_UI_STYLE_VERSION}
-            data-placement={popoverPos?.placement ?? 'above'}
-            role="dialog"
-            aria-label={popoverAriaLabel ?? (typeof popoverTitle === 'string' ? popoverTitle : ariaLabel)}
-            style={posStyle}
-          >
-            <div className="dpui-row-between">
-              <strong>{popoverTitle ?? label}</strong>
-              <div className="dpui-row">
-                {onRefresh ? (
-                  <Button size="sm" disabled={refreshing} onClick={onRefresh}>
-                    {refreshing ? refreshingLabel : refreshLabel}
-                  </Button>
-                ) : null}
-                <Button size="sm" onClick={() => setOpenSafe(false)}>
-                  {closeLabel}
-                </Button>
-              </div>
-            </div>
-            {children}
-          </div>,
-        )
-      : null;
+  const popoverNode =
+    open && hasPopover ? (
+      <div
+        ref={popoverRef}
+        className="dpui-popover"
+        data-dpui={PROVIDER_UI_STYLE_VERSION}
+        data-placement={popoverPos?.placement ?? 'above'}
+        role="dialog"
+        aria-label={popoverAriaLabel ?? (typeof popoverTitle === 'string' ? popoverTitle : ariaLabel)}
+        style={posStyle}
+      >
+        <div className="dpui-row-between">
+          <strong>{popoverTitle ?? label}</strong>
+          <div className="dpui-row">
+            {onRefresh ? (
+              <Button size="sm" disabled={refreshing} onClick={onRefresh}>
+                {refreshing ? refreshingLabel : refreshLabel}
+              </Button>
+            ) : null}
+            <Button size="sm" onClick={() => setOpenSafe(false)}>
+              {closeLabel}
+            </Button>
+          </div>
+        </div>
+        {children}
+      </div>
+    ) : null;
+
+  const popover = popoverNode ? (Portal ? <Portal>{popoverNode}</Portal> : popoverNode) : null;
 
   return (
     <>

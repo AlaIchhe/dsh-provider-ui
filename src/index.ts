@@ -6,14 +6,6 @@ export {
 } from './styles.js';
 
 export {
-  setCreatePortal,
-  setPortalRequire,
-  renderInBodyPortal,
-  type CreatePortalFn,
-  type OptionalRequire,
-} from './portal.js';
-
-export {
   Button,
   ConfirmButton,
   Card,
@@ -46,7 +38,10 @@ export {
   type SwitchProps,
   type SwitchRowProps,
   type FieldProps,
+  type TextInputProps,
   type SecretInputProps,
+  type TextareaProps,
+  type SelectProps,
   type ChipProps,
   type KeyValueRowProps,
   type DirtyBarProps,
@@ -79,6 +74,7 @@ export {
 
 export {
   SETTINGS_SECTION_SLOT,
+  SETTINGS_SECTION_ICON_SLOT,
   COMPOSER_QUOTA_SLOT,
   registerProviderSettings,
   registerComposerQuotaSlot,
@@ -96,6 +92,11 @@ export type {
   ModelBadge,
   ModelListItem,
   QuotaMiniBar,
+  DocumentPortalProps,
+  DocumentPortalComponent,
+  DocumentViewport,
+  SettingsSectionOwnerProps,
+  SettingsSectionIconProps,
   SlotsServiceLike,
   EffectContextLike,
 } from './types.js';

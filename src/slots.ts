@@ -1,9 +1,13 @@
 import type React from 'react';
-import { setCreatePortal, setPortalRequire, type CreatePortalFn, type OptionalRequire } from './portal.js';
 import { mountProviderUiStyles } from './styles.js';
-import type { EffectContextLike, SlotsServiceLike } from './types.js';
+import type {
+  EffectContextLike,
+  SettingsSectionIconProps,
+  SlotsServiceLike,
+} from './types.js';
 
 export const SETTINGS_SECTION_SLOT = 'settings.section';
+export const SETTINGS_SECTION_ICON_SLOT = 'settings.section.icon';
 export const COMPOSER_QUOTA_SLOT = 'conversation.input.right';
 
 export interface ProviderSettingsRegistration {
@@ -12,6 +16,8 @@ export interface ProviderSettingsRegistration {
   readonly label: string | (() => string);
   readonly locale?: string;
   readonly inject?: (...args: any[]) => Record<string, unknown>;
+  /** Optional navigation icon registered into `settings.section.icon` with the same `id`. */
+  readonly icon?: React.ComponentType<SettingsSectionIconProps>;
 }
 
 export interface ComposerQuotaRegistration {
@@ -19,15 +25,12 @@ export interface ComposerQuotaRegistration {
   readonly order?: number;
   readonly locale?: string;
   readonly inject?: (...args: any[]) => Record<string, unknown>;
-  /** Optional host `require` function used to load `react-dom` for body-portaled popovers. */
-  readonly portalRequire?: OptionalRequire;
-  /** Optional direct `createPortal` implementation for ESM-only bundles. */
-  readonly createPortal?: CreatePortalFn;
 }
 
 /**
  * Register a provider settings panel into DSH's canonical `settings.section` slot
- * and ensure the shared stylesheet is mounted for the lifetime of `ctx`.
+ * (and optional navigation icon into `settings.section.icon`), mounting the shared
+ * stylesheet for the lifetime of `ctx`.
  */
 export function registerProviderSettings<P = any>(
   ctx: EffectContextLike & { readonly slots: SlotsServiceLike },
@@ -52,21 +55,34 @@ export function registerProviderSettings<P = any>(
       ),
     `${options.id}: settings section`,
   );
+
+  if (options.icon) {
+    const iconComponent = options.icon;
+    ctx.effect(
+      () =>
+        ctx.slots.inject(SETTINGS_SECTION_ICON_SLOT, () =>
+          ctx.slots.register(
+            {
+              name: SETTINGS_SECTION_ICON_SLOT,
+              id: options.id,
+            },
+            iconComponent,
+          ),
+        ),
+      `${options.id}: settings section icon`,
+    );
+  }
 }
 
 /**
  * Register a provider quota pill into DSH's canonical `conversation.input.right` slot.
+ * Pass DSH 0.3.0's `useDocumentPortal()` and `useDocumentViewport()` slot props to `ComposerQuotaPill`.
  */
 export function registerComposerQuotaSlot<P = any>(
   ctx: EffectContextLike & { readonly slots: SlotsServiceLike },
   options: ComposerQuotaRegistration,
   component: React.ComponentType<P>,
 ): void {
-  if (options.createPortal) {
-    setCreatePortal(options.createPortal);
-  } else if (options.portalRequire) {
-    setPortalRequire(options.portalRequire);
-  }
   ctx.effect(() => mountProviderUiStyles(), `${options.id}: provider-ui styles`);
   ctx.effect(
     () =>

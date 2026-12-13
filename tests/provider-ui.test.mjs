@@ -8,6 +8,8 @@ import React, { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   Button,
+  Card,
+  Chip,
   CodeBlock,
   ComposerQuotaPill,
   ConfirmButton,
@@ -23,20 +25,21 @@ import {
   ProviderShell,
   QuotaProgressBar,
   Row,
+  SETTINGS_SECTION_ICON_SLOT,
+  SETTINGS_SECTION_SLOT,
+  COMPOSER_QUOTA_SLOT,
   SecretInput,
   SegmentedControl,
   Select,
   Switch,
   SwitchRow,
+  TextInput,
   Textarea,
   computePopoverPosition,
   mountProviderUiStyles,
   registerComposerQuotaSlot,
   registerProviderSettings,
-  renderInBodyPortal,
   resolveQuotaTone,
-  setCreatePortal,
-  setPortalRequire,
 } from '../dist/index.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -102,8 +105,6 @@ async function withDom(fn) {
     await act(async () => {
       root.unmount();
     });
-    setCreatePortal(undefined);
-    setPortalRequire(undefined);
     await win.happyDOM.close();
     Object.assign(globalThis, {
       window: prev.window,
@@ -143,7 +144,6 @@ test('zero vendor hardcoding in source and styles', async () => {
   const srcFiles = [
     'src/index.ts',
     'src/styles.ts',
-    'src/portal.ts',
     'src/slots.ts',
     'src/types.ts',
     'src/components/Primitives.tsx',
@@ -165,6 +165,8 @@ test('styles reference DSH tokens and include dark-mode, motion, and box-sizing 
   assert.match(PROVIDER_UI_STYLES, new RegExp(`data-dpui="${PROVIDER_UI_STYLE_VERSION}"`));
   assert.match(PROVIDER_UI_STYLES, /\.dpui-switch-thumb[\s\S]*background:\s*#ffffff/);
   assert.match(PROVIDER_UI_STYLES, /translateX\(14px\)/);
+  assert.match(PROVIDER_UI_STYLES, /\.dpui-seg-btn\[aria-checked="true"\]/);
+  assert.doesNotMatch(PROVIDER_UI_STYLES, /\.dpui-seg-btn\[aria-selected="true"\]/);
   assert.match(PROVIDER_UI_STYLES, /\.dpui-seg-btn:disabled/);
   assert.match(PROVIDER_UI_STYLES, /\.dpui-popover[\s\S]*box-sizing:\s*border-box/);
   assert.match(PROVIDER_UI_STYLES, /@media \(prefers-reduced-motion: reduce\)/);
@@ -200,11 +202,11 @@ test('mountProviderUiStyles is reference-counted, idempotent on double dispose, 
   const prev = globalThis.document;
   globalThis.document = fakeDoc;
   try {
-    // Seed an older revision without data-dpui-rev (simulating v0.1.0 loaded first)
     const oldEl = makeEl();
     oldEl.setAttribute('data-dpui-style', PROVIDER_UI_STYLE_VERSION);
     oldEl.setAttribute('data-dpui-refs', '1');
-    oldEl.textContent = '/* old v0.1.0 */';
+    oldEl.setAttribute('data-dpui-rev', '2');
+    oldEl.textContent = '/* old rev 2 */';
     children.push(oldEl);
 
     const d1 = mountProviderUiStyles();
@@ -242,33 +244,6 @@ test('mountProviderUiStyles is reference-counted, idempotent on double dispose, 
   } finally {
     globalThis.document = prev;
   }
-});
-
-test('portal supports direct setCreatePortal and optional require fallback', async () => {
-  await withDom(({ document, createPortal }) => {
-    const calls = [];
-    const customPortal = (children, container) => {
-      calls.push(container);
-      return createPortal(children, container);
-    };
-
-    setCreatePortal(customPortal);
-    const node = React.createElement('span', null, 'hello');
-    renderInBodyPortal(node);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0], document.body);
-
-    // Clearing direct createPortal falls back to setPortalRequire
-    setCreatePortal(undefined);
-    let requiredId = null;
-    setPortalRequire((id) => {
-      requiredId = id;
-      return { createPortal: customPortal };
-    });
-    renderInBodyPortal(node);
-    assert.equal(requiredId, 'react-dom');
-    assert.equal(calls.length, 2);
-  });
 });
 
 test('computePopoverPosition places above by default and flips below near top edge', () => {
@@ -346,7 +321,11 @@ test('renders core shell, new primitives, ARIA semantics, and edge cases without
                 ),
               ),
               React.createElement(Textarea, { defaultValue: 'notes' }),
-              React.createElement(Row, { between: true }, React.createElement(KeyValueRow, { label: 'ID', value: 'x' })),
+              React.createElement(
+                Row,
+                { between: true },
+                React.createElement(KeyValueRow, { label: 'ID', value: 'x' }),
+              ),
               React.createElement(CodeBlock, { copyable: true }, 'code-123'),
               React.createElement(ModelList, {
                 items: [
@@ -408,14 +387,16 @@ test('renders core shell, new primitives, ARIA semantics, and edge cases without
   assert.equal(emptyDirtyBar, '');
 });
 
-test('slot helpers register into canonical slots and wire portal options', () => {
+test('slot helpers register settings.section, optional settings.section.icon, and conversation.input.right', () => {
   const registered = [];
+  const injected = [];
   const ctx = {
     effect(fn) {
       return fn();
     },
     slots: {
-      inject(_name, factory) {
+      inject(name, factory) {
+        injected.push(name);
         return factory();
       },
       register(meta, component) {
@@ -425,15 +406,71 @@ test('slot helpers register into canonical slots and wire portal options', () =>
     },
   };
 
-  const Comp = () => null;
-  const fakeCreatePortal = (children) => children;
-  registerProviderSettings(ctx, { id: 'demo', order: 40, label: () => 'Demo' }, Comp);
-  registerComposerQuotaSlot(ctx, { id: 'demo-quota', order: 10, createPortal: fakeCreatePortal }, Comp);
+  const SettingsComp = () => null;
+  const IconComp = () => null;
+  const QuotaComp = () => null;
 
-  assert.equal(registered.length, 2);
+  registerProviderSettings(
+    ctx,
+    { id: 'demo', order: 40, label: () => 'Demo', icon: IconComp },
+    SettingsComp,
+  );
+  registerComposerQuotaSlot(ctx, { id: 'demo-quota', order: 10 }, QuotaComp);
+
+  assert.deepEqual(injected, [
+    SETTINGS_SECTION_SLOT,
+    SETTINGS_SECTION_ICON_SLOT,
+    COMPOSER_QUOTA_SLOT,
+  ]);
+  assert.equal(registered.length, 3);
   assert.equal(registered[0].meta.name, 'settings.section');
-  assert.equal(registered[1].meta.name, 'conversation.input.right');
-  setCreatePortal(undefined);
+  assert.equal(registered[0].meta.id, 'demo');
+  assert.equal(registered[0].component, SettingsComp);
+  assert.equal(registered[1].meta.name, 'settings.section.icon');
+  assert.equal(registered[1].meta.id, 'demo');
+  assert.equal(registered[1].component, IconComp);
+  assert.equal(registered[2].meta.name, 'conversation.input.right');
+  assert.equal(registered[2].component, QuotaComp);
+});
+
+test('React 19 native ref props attach directly to DOM elements without forwardRef', async () => {
+  await withDom(async ({ root }) => {
+    const refs = {
+      btn: React.createRef(),
+      card: React.createRef(),
+      sw: React.createRef(),
+      input: React.createRef(),
+      secret: React.createRef(),
+      textarea: React.createRef(),
+      select: React.createRef(),
+      chip: React.createRef(),
+    };
+
+    await act(async () => {
+      root.render(
+        React.createElement(
+          Card,
+          { ref: refs.card },
+          React.createElement(Button, { ref: refs.btn }, 'Btn'),
+          React.createElement(Switch, { ref: refs.sw, checked: false, 'aria-label': 'Sw', onChange: () => {} }),
+          React.createElement(TextInput, { ref: refs.input }),
+          React.createElement(SecretInput, { ref: refs.secret }),
+          React.createElement(Textarea, { ref: refs.textarea }),
+          React.createElement(Select, { ref: refs.select }),
+          React.createElement(Chip, { ref: refs.chip }, 'Chip'),
+        ),
+      );
+    });
+
+    assert.equal(refs.card.current?.tagName, 'SECTION');
+    assert.equal(refs.btn.current?.tagName, 'BUTTON');
+    assert.equal(refs.sw.current?.getAttribute('role'), 'switch');
+    assert.equal(refs.input.current?.tagName, 'INPUT');
+    assert.equal(refs.secret.current?.type, 'password');
+    assert.equal(refs.textarea.current?.tagName, 'TEXTAREA');
+    assert.equal(refs.select.current?.tagName, 'SELECT');
+    assert.equal(refs.chip.current?.tagName, 'BUTTON');
+  });
 });
 
 test('ConfirmButton handles two-step confirm, Escape cancel, and timeout reset', async () => {
@@ -455,7 +492,6 @@ test('ConfirmButton handles two-step confirm, Escape cancel, and timeout reset',
     const btn = container.querySelector('button');
     assert.equal(btn.textContent, 'Delete');
 
-    // First click enters confirming state
     await act(async () => {
       btn.click();
     });
@@ -463,14 +499,12 @@ test('ConfirmButton handles two-step confirm, Escape cancel, and timeout reset',
     assert.equal(btn.getAttribute('data-confirm'), 'true');
     assert.equal(confirmed, 0);
 
-    // Escape cancels confirming state
     await act(async () => {
       btn.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });
     assert.equal(btn.textContent, 'Delete');
     assert.equal(confirmed, 0);
 
-    // Re-enter confirming state and wait for auto-reset
     await act(async () => {
       btn.click();
     });
@@ -480,7 +514,6 @@ test('ConfirmButton handles two-step confirm, Escape cancel, and timeout reset',
     });
     assert.equal(btn.textContent, 'Delete');
 
-    // Two consecutive clicks invoke onConfirm once
     await act(async () => {
       btn.click();
     });
@@ -566,11 +599,9 @@ test('ProviderShell uncontrolled tabs handle onTabChange, disabled defaults, dyn
     });
 
     const tabs = () => Array.from(container.querySelectorAll('[role="tab"]'));
-    // Default skips disabled first tab
     assert.equal(tabs()[1].getAttribute('aria-selected'), 'true');
     assert.match(container.textContent, /General Body/);
 
-    // ArrowRight moves to Models, fires onTabChange, AND updates uncontrolled state
     await act(async () => {
       tabs()[1].dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     });
@@ -578,7 +609,6 @@ test('ProviderShell uncontrolled tabs handle onTabChange, disabled defaults, dyn
     assert.equal(tabs()[2].getAttribute('aria-selected'), 'true');
     assert.match(container.textContent, /Models Body/);
 
-    // Dynamically removing the active tab falls back cleanly instead of blank panel
     await act(async () => {
       root.render(
         React.createElement(ProviderShell, {
@@ -670,23 +700,19 @@ test('ModelList searches badges/meta, distinguishes no-match with clear, and pas
       });
     };
 
-    // Match by badge label
     await setInputValue('vision');
     assert.equal(container.querySelectorAll('.dpui-model-row').length, 1);
 
-    // Select All receives only visible filtered IDs
     const allBtn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'All');
     await act(async () => {
       allBtn.click();
     });
     assert.deepEqual(selectedAllIds, ['m-1']);
 
-    // Match by meta text
     await setInputValue('32k');
     assert.equal(container.querySelectorAll('.dpui-model-row').length, 1);
     assert.match(container.textContent, /Beta/);
 
-    // No-match state shows clear button and NOT emptyText
     await setInputValue('nonexistent');
     assert.match(container.textContent, /Nothing matched/);
     assert.doesNotMatch(container.textContent, /Empty catalog/);
@@ -698,7 +724,6 @@ test('ModelList searches badges/meta, distinguishes no-match with clear, and pas
     });
     assert.equal(container.querySelectorAll('.dpui-model-row').length, 2);
 
-    // Toggle switch calls onToggle
     const firstSwitch = container.querySelector('[role="switch"]');
     await act(async () => {
       firstSwitch.click();
@@ -707,45 +732,71 @@ test('ModelList searches badges/meta, distinguishes no-match with clear, and pas
   });
 });
 
-test('ComposerQuotaPill portals to body, fires onOpenChange once in StrictMode, and restores focus on Escape', async () => {
+test('ComposerQuotaPill uses DSH DocumentPortal & DocumentViewport, fires onOpenChange once in StrictMode, and restores focus on Escape', async () => {
   await withDom(async ({ container, document, root, win, createPortal }) => {
-    setCreatePortal(createPortal);
-    const openEvents = [];
+    const DocumentPortal = ({ children }) =>
+      createPortal(
+        React.createElement('div', { 'data-document-portal': '' }, children),
+        document.body,
+      );
 
-    await act(async () => {
-      root.render(
+    const openEvents = [];
+    const renderPill = (viewport) =>
+      React.createElement(
+        React.StrictMode,
+        null,
         React.createElement(
-          React.StrictMode,
-          null,
-          React.createElement(
-            ComposerQuotaPill,
-            {
-              label: 'Quota',
-              value: '82%',
-              ariaLabel: 'Quota 82%',
-              stale: true,
-              popoverTitle: 'Usage Details',
-              onOpenChange: (next) => openEvents.push(next),
-            },
-            React.createElement(QuotaProgressBar, { pct: 82, label: '5h' }),
-          ),
+          ComposerQuotaPill,
+          {
+            portal: DocumentPortal,
+            viewport,
+            label: 'Quota',
+            value: '82%',
+            ariaLabel: 'Quota 82%',
+            stale: true,
+            popoverTitle: 'Usage Details',
+            onOpenChange: (next) => openEvents.push(next),
+          },
+          React.createElement(QuotaProgressBar, { pct: 82, label: '5h' }),
         ),
       );
+
+    await act(async () => {
+      root.render(renderPill({ width: 1024, height: 768 }));
     });
 
     const pill = container.querySelector('.dpui-pill');
+    pill.getBoundingClientRect = () => ({
+      top: 680,
+      bottom: 706,
+      left: 880,
+      right: 980,
+      width: 100,
+      height: 26,
+      x: 880,
+      y: 680,
+      toJSON: () => ({}),
+    });
+
     assert.equal(pill.getAttribute('data-stale'), 'true');
     assert.equal(pill.getAttribute('data-interactive'), null);
 
-    // Open popover
     await act(async () => {
       pill.click();
     });
     assert.deepEqual(openEvents, [true]);
 
-    const dialog = document.body.querySelector('.dpui-popover[role="dialog"]');
+    const portalHost = document.body.querySelector('[data-document-portal]');
+    const dialog = portalHost?.querySelector('.dpui-popover[role="dialog"]');
     assert.ok(dialog);
     assert.equal(dialog.getAttribute('data-dpui'), PROVIDER_UI_STYLE_VERSION);
+    assert.equal(dialog.style.left, '660px');
+
+    // Updating DSH viewport prop repositions the open popover immediately
+    await act(async () => {
+      root.render(renderPill({ width: 420, height: 768 }));
+    });
+    assert.equal(dialog.style.left, '88px');
 
     // Clicking inside popover does NOT close it
     await act(async () => {

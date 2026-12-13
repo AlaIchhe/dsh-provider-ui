@@ -1,4 +1,5 @@
-import React from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type React from 'react';
 import { PROVIDER_UI_STYLE_VERSION, mountProviderUiStyles } from '../styles.js';
 import type { SegmentOption, TabItem } from '../types.js';
 
@@ -48,7 +49,7 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   className,
 }: SegmentedControlProps<T>) {
-  const btnRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const firstEnabledIdx = findEdgeEnabledIndex(options, false);
   const selectedIdx = options.findIndex((opt) => opt.value === value && !opt.disabled);
   const focusableIdx = selectedIdx !== -1 ? selectedIdx : firstEnabledIdx;
@@ -119,8 +120,8 @@ export function Tabs<T extends string>({
   onChange,
   ariaLabel,
 }: TabsProps<T>) {
-  const baseId = React.useId();
-  const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const baseId = useId();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const firstEnabledIdx = findEdgeEnabledIndex(tabs, false);
   const activeIdx = tabs.findIndex((tab) => tab.id === activeTab && !tab.disabled);
   const focusableIdx = activeIdx !== -1 ? activeIdx : firstEnabledIdx;
@@ -218,10 +219,10 @@ export function ProviderShell<T extends string = string>({
   className,
   children,
 }: ProviderShellProps<T>) {
-  React.useEffect(() => mountProviderUiStyles(), []);
+  useEffect(() => mountProviderUiStyles(), []);
 
   const defaultTab = tabs?.find((t) => !t.disabled)?.id ?? tabs?.[0]?.id;
-  const [uncontrolledTab, setUncontrolledTab] = React.useState<T | undefined>(defaultTab);
+  const [uncontrolledTab, setUncontrolledTab] = useState<T | undefined>(defaultTab);
   const candidateTab = activeTab ?? uncontrolledTab;
   const currentTab =
     candidateTab !== undefined && tabs?.some((t) => t.id === candidateTab)

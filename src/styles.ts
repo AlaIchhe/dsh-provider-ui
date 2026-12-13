@@ -8,7 +8,7 @@
  */
 
 export const PROVIDER_UI_STYLE_VERSION = 'v1';
-export const PROVIDER_UI_STYLE_REVISION = 2;
+export const PROVIDER_UI_STYLE_REVISION = 3;
 const STYLE_ATTR = 'data-dpui-style';
 const REF_ATTR = 'data-dpui-refs';
 const REV_ATTR = 'data-dpui-rev';
@@ -119,7 +119,6 @@ export const PROVIDER_UI_STYLES = `
 .dpui-seg-btn:hover:not(:disabled) {
   color: var(--dsw-alias-label-primary, inherit);
 }
-.dpui-seg-btn[aria-selected="true"],
 .dpui-seg-btn[aria-checked="true"] {
   background: var(--dsw-alias-bg-layer-1, rgba(128, 128, 128, .18));
   border-color: var(--dsw-alias-border-l1, rgba(128, 128, 128, .22));

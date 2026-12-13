@@ -1,4 +1,5 @@
-import React from 'react';
+import { createElement, useCallback, useEffect, useId, useRef, useState } from 'react';
+import type React from 'react';
 import type { ButtonSize, ButtonVariant, NoticeKind, Tone } from '../types.js';
 
 function joinClass(...parts: Array<string | undefined | false>): string {
@@ -9,16 +10,21 @@ function hasRenderable(value: React.ReactNode): boolean {
   return value !== undefined && value !== null && value !== '' && value !== false;
 }
 
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends React.ComponentPropsWithRef<'button'> {
   readonly variant?: ButtonVariant;
   readonly size?: ButtonSize;
   readonly confirming?: boolean;
 }
 
-export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'default', size = 'md', confirming, className, type = 'button', ...rest },
+export function Button({
+  variant = 'default',
+  size = 'md',
+  confirming,
+  className,
+  type = 'button',
   ref,
-) {
+  ...rest
+}: ButtonProps) {
   return (
     <button
       ref={ref}
@@ -30,7 +36,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       {...rest}
     />
   );
-});
+}
 
 export interface ConfirmButtonProps
   extends Omit<ButtonProps, 'onClick' | 'children' | 'confirming'> {
@@ -50,19 +56,19 @@ export function ConfirmButton({
   onKeyDown,
   ...rest
 }: ConfirmButtonProps) {
-  const [confirming, setConfirming] = React.useState(false);
-  const timerRef = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [confirming, setConfirming] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const clearTimer = React.useCallback(() => {
+  const clearTimer = useCallback(() => {
     if (timerRef.current !== undefined) {
       clearTimeout(timerRef.current);
       timerRef.current = undefined;
     }
   }, []);
 
-  React.useEffect(() => clearTimer, [clearTimer]);
+  useEffect(() => clearTimer, [clearTimer]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (disabled && confirming) {
       setConfirming(false);
       clearTimer();
@@ -111,15 +117,13 @@ export function ConfirmButton({
 }
 
 export interface CardProps extends React.HTMLAttributes<HTMLElement> {
+  readonly ref?: React.Ref<HTMLElement>;
   readonly active?: boolean;
   readonly as?: 'div' | 'section' | 'article';
 }
 
-export const Card = React.forwardRef<HTMLElement, CardProps>(function Card(
-  { active, as = 'section', className, children, ...rest },
-  ref,
-) {
-  return React.createElement(
+export function Card({ active, as = 'section', className, children, ref, ...rest }: CardProps) {
+  return createElement(
     as,
     {
       ...rest,
@@ -129,7 +133,7 @@ export const Card = React.forwardRef<HTMLElement, CardProps>(function Card(
     },
     children,
   );
-});
+}
 
 export interface SectionProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title'> {
   readonly title?: React.ReactNode;
@@ -232,15 +236,12 @@ export function Notice({ kind = 'info', className, children, role, ...rest }: No
 }
 
 export interface SwitchProps
-  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'type' | 'role'> {
+  extends Omit<React.ComponentPropsWithRef<'button'>, 'onChange' | 'type' | 'role'> {
   readonly checked: boolean;
   readonly onChange: (checked: boolean) => void;
 }
 
-export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(function Switch(
-  { checked, disabled, onChange, className, ...rest },
-  ref,
-) {
+export function Switch({ checked, disabled, onChange, className, ref, ...rest }: SwitchProps) {
   return (
     <button
       ref={ref}
@@ -257,7 +258,7 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(function 
       <span className="dpui-switch-thumb" />
     </button>
   );
-});
+}
 
 export interface SwitchRowProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onChange'> {
   readonly label: React.ReactNode;
@@ -278,7 +279,7 @@ export function SwitchRow({
   className,
   ...rest
 }: SwitchRowProps) {
-  const baseId = React.useId();
+  const baseId = useId();
   const switchId = `${baseId}-switch`;
   const labelId = `${baseId}-label`;
   const descId = `${baseId}-desc`;
@@ -372,15 +373,13 @@ export function Field({
   );
 }
 
-export const TextInput = React.forwardRef<
-  HTMLInputElement,
-  React.InputHTMLAttributes<HTMLInputElement>
->(function TextInput({ className, ...rest }, ref) {
-  return <input ref={ref} className={joinClass('dpui-input', className)} {...rest} />;
-});
+export type TextInputProps = React.ComponentPropsWithRef<'input'>;
 
-export interface SecretInputProps
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
+export function TextInput({ className, ref, ...rest }: TextInputProps) {
+  return <input ref={ref} className={joinClass('dpui-input', className)} {...rest} />;
+}
+
+export interface SecretInputProps extends Omit<React.ComponentPropsWithRef<'input'>, 'type'> {
   readonly defaultRevealed?: boolean;
   readonly showLabel?: React.ReactNode;
   readonly hideLabel?: React.ReactNode;
@@ -388,64 +387,55 @@ export interface SecretInputProps
   readonly wrapperClassName?: string;
 }
 
-export const SecretInput = React.forwardRef<HTMLInputElement, SecretInputProps>(
-  function SecretInput(
-    {
-      defaultRevealed = false,
-      showLabel = 'Show',
-      hideLabel = 'Hide',
-      toggleAriaLabel,
-      wrapperClassName,
-      disabled,
-      ...rest
-    },
-    ref,
-  ) {
-    const [revealed, setRevealed] = React.useState(defaultRevealed);
-    return (
-      <div className={joinClass('dpui-secret-wrap', wrapperClassName)}>
-        <TextInput
-          ref={ref}
-          type={revealed ? 'text' : 'password'}
-          disabled={disabled}
-          {...rest}
-        />
-        <Button
-          size="sm"
-          disabled={disabled}
-          aria-pressed={revealed}
-          aria-label={toggleAriaLabel}
-          onClick={() => setRevealed((prev) => !prev)}
-        >
-          {revealed ? hideLabel : showLabel}
-        </Button>
-      </div>
-    );
-  },
-);
+export function SecretInput({
+  defaultRevealed = false,
+  showLabel = 'Show',
+  hideLabel = 'Hide',
+  toggleAriaLabel,
+  wrapperClassName,
+  disabled,
+  ref,
+  ...rest
+}: SecretInputProps) {
+  const [revealed, setRevealed] = useState(defaultRevealed);
+  return (
+    <div className={joinClass('dpui-secret-wrap', wrapperClassName)}>
+      <TextInput
+        ref={ref}
+        type={revealed ? 'text' : 'password'}
+        disabled={disabled}
+        {...rest}
+      />
+      <Button
+        size="sm"
+        disabled={disabled}
+        aria-pressed={revealed}
+        aria-label={toggleAriaLabel}
+        onClick={() => setRevealed((prev) => !prev)}
+      >
+        {revealed ? hideLabel : showLabel}
+      </Button>
+    </div>
+  );
+}
 
-export const Textarea = React.forwardRef<
-  HTMLTextAreaElement,
-  React.TextareaHTMLAttributes<HTMLTextAreaElement>
->(function Textarea({ className, ...rest }, ref) {
+export type TextareaProps = React.ComponentPropsWithRef<'textarea'>;
+
+export function Textarea({ className, ref, ...rest }: TextareaProps) {
   return <textarea ref={ref} className={joinClass('dpui-textarea', className)} {...rest} />;
-});
+}
 
-export const Select = React.forwardRef<
-  HTMLSelectElement,
-  React.SelectHTMLAttributes<HTMLSelectElement>
->(function Select({ className, ...rest }, ref) {
+export type SelectProps = React.ComponentPropsWithRef<'select'>;
+
+export function Select({ className, ref, ...rest }: SelectProps) {
   return <select ref={ref} className={joinClass('dpui-select', className)} {...rest} />;
-});
+}
 
-export interface ChipProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ChipProps extends React.ComponentPropsWithRef<'button'> {
   readonly active?: boolean;
 }
 
-export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip(
-  { active = false, className, type = 'button', ...rest },
-  ref,
-) {
+export function Chip({ active = false, className, type = 'button', ref, ...rest }: ChipProps) {
   return (
     <button
       ref={ref}
@@ -455,7 +445,7 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(function Chip
       {...rest}
     />
   );
-});
+}
 
 export interface KeyValueRowProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly label: React.ReactNode;
@@ -557,10 +547,10 @@ export function CodeBlock({
   children,
   ...rest
 }: CodeBlockProps) {
-  const [copied, setCopied] = React.useState(false);
-  const timerRef = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  React.useEffect(() => {
+  useEffect(() => {
     return () => {
       if (timerRef.current !== undefined) clearTimeout(timerRef.current);
     };

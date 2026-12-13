@@ -1,4 +1,5 @@
-import React from 'react';
+import { useMemo, useState } from 'react';
+import type React from 'react';
 import type { ModelListItem } from '../types.js';
 import { Button, Switch, Tag, TextInput } from './Primitives.js';
 
@@ -55,12 +56,12 @@ export function ModelList({
   maxHeight,
   className,
 }: ModelListProps) {
-  const [query, setQuery] = React.useState('');
+  const [query, setQuery] = useState('');
 
   const showSearch = searchable ?? items.length > searchThreshold;
   const trimmed = query.trim().toLowerCase();
 
-  const filtered = React.useMemo(() => {
+  const filtered = useMemo(() => {
     if (!trimmed) return items;
     return items.filter((item) => {
       const hay = [
@@ -77,9 +78,9 @@ export function ModelList({
     });
   }, [items, trimmed]);
 
-  const visibleIds = React.useMemo(() => filtered.map((item) => item.id), [filtered]);
+  const visibleIds = useMemo(() => filtered.map((item) => item.id), [filtered]);
 
-  const grouped = React.useMemo(() => {
+  const grouped = useMemo(() => {
     const hasGroups = filtered.some((item) => Boolean(item.group));
     if (!hasGroups) {
       return [{ group: '', rows: filtered }];
