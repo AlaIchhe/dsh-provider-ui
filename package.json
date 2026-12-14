@@ -1,6 +1,6 @@
 {
   "name": "dsh-provider-ui",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Decoupled, provider-agnostic React UI kit for DeepSeek Harness (DSH) model-provider plugins. Built on official DSH --dsw-alias-* theme tokens with layered CSS, zoom-aware overlays, and zero runtime dependencies.",
   "license": "MIT",
   "author": "AlaIchhe",
