@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import React, { act } from 'react';
+import {
+  DSH_OFFICIAL_THEME_TOKENS,
+  LAYER_Z_INDEX,
+  MOTION_DURATION_MS,
+  PROVIDER_UI_STYLES,
+  PROVIDER_UI_STYLE_REVISION,
+  PROVIDER_UI_STYLE_VERSION,
+  acquireModal,
+  acquirePopover,
+  closeTopModal,
+  inPageRect,
+  inPageViewport,
+  isReducedMotion,
+  isTopModal,
+  motionMs,
+  mountProviderUiStyles,
+  overlayRegistrySize,
+  pageZoomFactor,
+  resolveOverlayPosition,
+  useCommittedInput,
+  useSettingsDraft,
+} from '../dist/core/index.js';
+import { withDom } from './dom.mjs';
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test('stylesheet mounting is ref-counted and upgrades higher revisions in place', async () => {
+  await withDom(async ({ document }) => {
+    const unmountA = mountProviderUiStyles(document);
+    const unmountB = mountProviderUiStyles(document);
+    const styles = document.head.querySelectorAll(`style[data-dpui-style="${PROVIDER_UI_STYLE_VERSION}"]`);
+    assert.equal(styles.length, 1);
+    assert.equal(styles[0].getAttribute('data-dpui-rev'), PROVIDER_UI_STYLE_REVISION);
+    assert.match(styles[0].textContent ?? '', /@layer dpui\.tokens, dpui\.base, dpui\.components;/);
+
+    // Simulate an older mounted revision getting upgraded in place
+    styles[0].setAttribute('data-dpui-rev', '2020-01-01.0');
+    styles[0].textContent = '/* stale */';
+    const unmountC = mountProviderUiStyles(document);
+    assert.equal(styles[0].getAttribute('data-dpui-rev'), PROVIDER_UI_STYLE_REVISION);
+    assert.equal(styles[0].textContent, PROVIDER_UI_STYLES);
+
+    unmountA();
+    unmountB();
+    assert.equal(document.head.querySelectorAll(`style[data-dpui-style="${PROVIDER_UI_STYLE_VERSION}"]`).length, 1);
+    unmountC();
+    assert.equal(document.head.querySelectorAll(`style[data-dpui-style="${PROVIDER_UI_STYLE_VERSION}"]`).length, 0);
+  });
+});
+
+test('dist/styles.css is emitted and matches PROVIDER_UI_STYLES', async () => {
+  const raw = await fs.readFile(path.join(rootDir, 'dist/styles.css'), 'utf8');
+  assert.equal(raw, PROVIDER_UI_STYLES);
+  assert.equal(DSH_OFFICIAL_THEME_TOKENS.length, 14);
+  assert.ok(LAYER_Z_INDEX.modal > LAYER_Z_INDEX.popover);
+});
+
+test('motionMs respects body[data-dsh-claude-motion="reduced"] and token fallbacks', async () => {
+  await withDom(async ({ document }) => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    assert.equal(isReducedMotion(el), false);
+    assert.equal(motionMs(el, 'open'), MOTION_DURATION_MS.open);
+
+    document.body.setAttribute('data-dsh-claude-motion', 'reduced');
+    assert.equal(isReducedMotion(el), true);
+    assert.equal(motionMs(el, 'open'), 0);
+    assert.equal(motionMs(el, 'exit'), 0);
+  });
+});
+
+test('pageZoomFactor, inPageRect, and inPageViewport compensate CSS zoom attributes', async () => {
+  await withDom(async ({ document }) => {
+    assert.equal(pageZoomFactor(document), 1);
+    document.body.setAttribute('data-dsh-claude-page-zoom', '1.25');
+    assert.equal(pageZoomFactor(document), 1.25);
+
+    const rect = inPageRect({ top: 125, right: 500, bottom: 250, left: 250, width: 250, height: 125 }, 1.25);
+    assert.deepEqual(rect, { top: 100, right: 400, bottom: 200, left: 200, width: 200, height: 100 });
+
+    const vp = inPageViewport({ width: 1250, height: 1000 }, 1.25);
+    assert.deepEqual(vp, { width: 1000, height: 800 });
+  });
+});
+
+test('resolveOverlayPosition handles flipping, alignment, and viewport clamping', () => {
+  const viewport = { width: 400, height: 300 };
+  const nearTop = resolveOverlayPosition(
+    { top: 16, right: 120, bottom: 40, left: 20 },
+    { width: 200, height: 150 },
+    viewport,
+    { side: 'above', align: 'start' },
+  );
+  assert.equal(nearTop.side, 'below');
+  assert.equal(nearTop.transformOrigin, 'left top');
+  assert.equal(nearTop.left, 20);
+  assert.equal(nearTop.top, 48);
+
+  const nearRight = resolveOverlayPosition(
+    { top: 240, right: 392, bottom: 268, left: 320 },
+    { width: 240, height: 140 },
+    viewport,
+    { side: 'above', align: 'end' },
+  );
+  assert.equal(nearRight.side, 'above');
+  assert.equal(nearRight.transformOrigin, 'right bottom');
+  assert.ok(nearRight.left >= 12);
+  assert.ok(nearRight.left + 240 <= viewport.width - 12);
+});
+
+test('overlay coordination stack enforces cross-copy popover mutex and nested modal stack', () => {
+  let closedA = 0;
+  let closedB = 0;
+  const relA = acquirePopover('p-a', () => { closedA += 1; });
+  const relB = acquirePopover('p-b', () => { closedB += 1; });
+  assert.equal(closedA, 1);
+  assert.equal(closedB, 0);
+  relA();
+  relB();
+  assert.equal(overlayRegistrySize().popovers, 0);
+
+  let modalClosed = '';
+  const m1 = acquireModal('m-1', () => { modalClosed = 'm-1'; });
+  const m2 = acquireModal('m-2', () => { modalClosed = 'm-2'; });
+  assert.equal(isTopModal('m-1'), false);
+  assert.equal(isTopModal('m-2'), true);
+  closeTopModal();
+  assert.equal(modalClosed, 'm-2');
+  m2();
+  assert.equal(isTopModal('m-1'), true);
+  m1();
+  assert.equal(overlayRegistrySize().modals, 0);
+});
+
+test('useCommittedInput protects IME composition and reverts on Escape', async () => {
+  await withDom(async ({ container, root, win }) => {
+    const committed = [];
+    let latest;
+
+    function Harness({ value }) {
+      const state = useCommittedInput({ value, onCommit: (v) => committed.push(v) });
+      latest = state;
+      return React.createElement('input', state.inputProps);
+    }
+
+    await act(async () => {
+      root.render(React.createElement(Harness, { value: 'hello' }));
+    });
+    const input = container.querySelector('input');
+    assert.equal(input.value, 'hello');
+
+    // Start IME composition: external updates must not clobber draft
+    await act(async () => {
+      latest.inputProps.onCompositionStart();
+      latest.inputProps.onChange({ target: { value: 'nihao' } });
+    });
+    assert.equal(latest.composing, true);
+    assert.equal(latest.value, 'nihao');
+
+    await act(async () => {
+      root.render(React.createElement(Harness, { value: 'external-update' }));
+    });
+    assert.equal(latest.value, 'nihao');
+
+    // Finish composition then Escape -> reverts to pre-edit value
+    await act(async () => {
+      latest.inputProps.onCompositionEnd({ currentTarget: { value: '你好' } });
+    });
+    assert.equal(latest.composing, false);
+    assert.equal(latest.value, '你好');
+
+    await act(async () => {
+      latest.inputProps.onKeyDown({
+        key: 'Escape',
+        nativeEvent: { isComposing: false },
+        currentTarget: input,
+        preventDefault: () => undefined,
+      });
+    });
+    assert.equal(latest.value, 'hello');
+    assert.equal(committed.length, 0);
+
+    // Edit and blur commits
+    await act(async () => {
+      latest.inputProps.onChange({ target: { value: 'saved' } });
+    });
+    await act(async () => {
+      latest.inputProps.onBlur();
+    });
+    assert.deepEqual(committed, ['saved']);
+    assert.ok(win);
+  });
+});
+
+test('useSettingsDraft tracks dirty state, discard, and async save', async () => {
+  await withDom(async ({ root }) => {
+    let state;
+    const saved = [];
+    function Harness({ source }) {
+      state = useSettingsDraft({
+        source,
+        onSave: async (draft) => {
+          saved.push(draft);
+        },
+      });
+      return null;
+    }
+
+    await act(async () => {
+      root.render(React.createElement(Harness, { source: { enabled: false, url: 'https://a' } }));
+    });
+    assert.equal(state.dirty, false);
+
+    await act(async () => {
+      state.patch({ enabled: true });
+    });
+    assert.equal(state.dirty, true);
+    assert.equal(state.draft.enabled, true);
+
+    await act(async () => {
+      state.discard();
+    });
+    assert.equal(state.dirty, false);
+    assert.equal(state.draft.enabled, false);
+
+    await act(async () => {
+      state.patch({ url: 'https://b' });
+    });
+    await act(async () => {
+      await state.save();
+    });
+    assert.deepEqual(saved, [{ enabled: false, url: 'https://b' }]);
+    assert.equal(state.saving, false);
+  });
+});

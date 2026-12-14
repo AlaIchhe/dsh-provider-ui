@@ -1,0 +1,461 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import type React from 'react';
+import { useUi } from '../../context/index.js';
+import type { Tone } from '../../core/types.js';
+
+const join = (...parts: Array<string | false | null | undefined>) =>
+  parts.filter(Boolean).join(' ');
+
+function toAriaLabel(label: React.ReactNode, fallback: string): string {
+  return typeof label === 'string' && label.length > 0 ? label : fallback;
+}
+
+export type ButtonVariant = 'default' | 'primary' | 'ghost' | 'subtle' | 'danger';
+export type ButtonSize = 'sm' | 'md';
+
+export interface ButtonProps extends React.ComponentPropsWithRef<'button'> {
+  readonly variant?: ButtonVariant;
+  readonly size?: ButtonSize;
+  readonly loading?: boolean;
+  readonly iconOnly?: boolean;
+}
+
+export function Button({
+  variant = 'default',
+  size = 'md',
+  loading = false,
+  iconOnly = false,
+  disabled,
+  className,
+  type = 'button',
+  children,
+  ref,
+  ...rest
+}: ButtonProps) {
+  return (
+    <button
+      {...rest}
+      ref={ref}
+      type={type}
+      className={join('dp2-button', className)}
+      data-variant={variant}
+      data-size={size}
+      data-icon-only={iconOnly ? 'true' : undefined}
+      data-loading={loading ? 'true' : undefined}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+    >
+      {loading ? <span className="dp2-button-spinner" aria-hidden="true" /> : null}
+      <span className={loading ? 'dp2-button-content dp2-button-content-loading' : 'dp2-button-content'}>
+        {children}
+      </span>
+    </button>
+  );
+}
+
+export interface ConfirmButtonProps
+  extends Omit<ButtonProps, 'children' | 'onClick' | 'loading'> {
+  readonly label?: React.ReactNode;
+  readonly confirmLabel?: React.ReactNode;
+  readonly onConfirm: () => void;
+  readonly resetMs?: number;
+}
+
+export function ConfirmButton({
+  label,
+  confirmLabel,
+  onConfirm,
+  disabled,
+  resetMs = 3_000,
+  onKeyDown,
+  variant = 'danger',
+  ...rest
+}: ConfirmButtonProps) {
+  const { messages } = useUi();
+  const [armed, setArmed] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clear = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+
+  useEffect(() => clear, [clear]);
+  useEffect(() => {
+    if (disabled && armed) {
+      clear();
+      setArmed(false);
+    }
+  }, [armed, clear, disabled]);
+
+  const click = () => {
+    if (disabled) return;
+    if (armed) {
+      clear();
+      setArmed(false);
+      onConfirm();
+      return;
+    }
+    setArmed(true);
+    clear();
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      setArmed(false);
+    }, resetMs);
+  };
+
+  const keyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (armed && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      clear();
+      setArmed(false);
+    }
+    onKeyDown?.(event);
+  };
+
+  return (
+    <Button
+      {...rest}
+      variant={variant}
+      disabled={disabled}
+      onClick={click}
+      onKeyDown={keyDown}
+      aria-live="polite"
+      data-confirming={armed ? 'true' : undefined}
+    >
+      {armed ? confirmLabel ?? messages.confirm : label}
+    </Button>
+  );
+}
+
+export interface SwitchProps
+  extends Omit<React.ComponentPropsWithRef<'button'>, 'onChange' | 'type' | 'role' | 'children'> {
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}
+
+export function Switch({ checked, onChange, disabled, className, ref, ...rest }: SwitchProps) {
+  const [moved, setMoved] = useState(false);
+  return (
+    <button
+      {...rest}
+      ref={ref}
+      type="button"
+      role="switch"
+      className={join('dp2-switch', className)}
+      aria-checked={checked}
+      disabled={disabled}
+      data-checked={checked ? 'true' : 'false'}
+      data-moved={moved ? 'true' : undefined}
+      onClick={() => {
+        if (disabled) return;
+        setMoved(true);
+        onChange(!checked);
+      }}
+    >
+      <span className="dp2-switch-thumb" aria-hidden="true" />
+    </button>
+  );
+}
+
+export interface TextInputProps extends React.ComponentPropsWithRef<'input'> {}
+
+export function TextInput({ className, ref, ...rest }: TextInputProps) {
+  return <input {...rest} ref={ref} className={join('dp2-input', className)} />;
+}
+
+export interface SecretInputProps extends Omit<TextInputProps, 'type'> {
+  readonly showLabel?: React.ReactNode;
+  readonly hideLabel?: React.ReactNode;
+}
+
+export function SecretInput({ showLabel, hideLabel, className, disabled, ref, ...rest }: SecretInputProps) {
+  const { messages } = useUi();
+  const [visible, setVisible] = useState(false);
+  const currentContent = visible ? hideLabel ?? messages.hideSecret : showLabel ?? messages.showSecret;
+  const currentAria = visible
+    ? toAriaLabel(hideLabel, messages.hideSecret)
+    : toAriaLabel(showLabel, messages.showSecret);
+
+  return (
+    <span className="dp2-secret-input" data-disabled={disabled ? 'true' : undefined}>
+      <input
+        {...rest}
+        ref={ref}
+        disabled={disabled}
+        type={visible ? 'text' : 'password'}
+        className={join('dp2-input', 'dp2-secret-input-field', className)}
+      />
+      <button
+        type="button"
+        className="dp2-secret-input-toggle"
+        disabled={disabled}
+        aria-label={currentAria}
+        aria-pressed={visible}
+        onClick={() => setVisible((value) => !value)}
+      >
+        <span aria-hidden="true">{currentContent}</span>
+      </button>
+    </span>
+  );
+}
+
+export interface TextareaProps extends React.ComponentPropsWithRef<'textarea'> {}
+
+export function Textarea({ className, ref, ...rest }: TextareaProps) {
+  return <textarea {...rest} ref={ref} className={join('dp2-textarea', className)} />;
+}
+
+export interface SelectProps extends React.ComponentPropsWithRef<'select'> {}
+
+export function Select({ className, ref, ...rest }: SelectProps) {
+  return (
+    <span className="dp2-select-wrap">
+      <select {...rest} ref={ref} className={join('dp2-select', className)} />
+    </span>
+  );
+}
+
+export interface FieldProps extends React.HTMLAttributes<HTMLDivElement> {
+  readonly label?: React.ReactNode;
+  readonly description?: React.ReactNode;
+  readonly error?: React.ReactNode;
+  readonly htmlFor?: string;
+  readonly required?: boolean;
+}
+
+export function Field({
+  label,
+  description,
+  error,
+  htmlFor,
+  required,
+  children,
+  className,
+  ...rest
+}: FieldProps) {
+  const generated = useId();
+  const id = htmlFor ?? `${generated}-field`;
+  return (
+    <div {...rest} className={join('dp2-field', className)} data-invalid={error !== undefined ? 'true' : undefined}>
+      {label !== undefined ? (
+        <label className="dp2-field-label" htmlFor={id}>
+          {label}
+          {required ? <span className="dp2-field-required" aria-hidden="true">*</span> : null}
+        </label>
+      ) : null}
+      {description !== undefined ? <div className="dp2-field-description">{description}</div> : null}
+      <div className="dp2-field-control" data-field-id={id}>{children}</div>
+      {error !== undefined ? <div className="dp2-field-error" role="alert">{error}</div> : null}
+    </div>
+  );
+}
+
+export interface TagProps extends React.HTMLAttributes<HTMLSpanElement> {
+  readonly tone?: Tone;
+}
+
+export function Tag({ tone = 'default', className, ...rest }: TagProps) {
+  return <span {...rest} className={join('dp2-tag', className)} data-tone={tone} />;
+}
+
+export interface ChipProps extends React.ComponentPropsWithRef<'button'> {
+  readonly active?: boolean;
+}
+
+export function Chip({ active = false, className, ref, type = 'button', ...rest }: ChipProps) {
+  return (
+    <button
+      {...rest}
+      ref={ref}
+      type={type}
+      className={join('dp2-chip', className)}
+      aria-pressed={active}
+      data-active={active ? 'true' : undefined}
+    />
+  );
+}
+
+export interface StatusDotProps extends React.HTMLAttributes<HTMLSpanElement> {
+  readonly tone?: Tone;
+}
+
+export function StatusDot({ tone = 'idle', className, ...rest }: StatusDotProps) {
+  return <span {...rest} aria-hidden="true" className={join('dp2-status-dot', className)} data-tone={tone} />;
+}
+
+export type NoticeKind = 'info' | 'ok' | 'warn' | 'error' | 'busy';
+
+export interface NoticeProps extends React.HTMLAttributes<HTMLDivElement> {
+  readonly kind?: NoticeKind;
+}
+
+export function Notice({ kind = 'info', role, className, ...rest }: NoticeProps) {
+  return (
+    <div
+      {...rest}
+      className={join('dp2-notice', className)}
+      data-kind={kind}
+      role={role ?? (kind === 'error' ? 'alert' : 'status')}
+    />
+  );
+}
+
+export interface CodeBlockProps extends Omit<React.HTMLAttributes<HTMLElement>, 'onCopy'> {
+  readonly copyText?: string;
+  readonly copyLabel?: React.ReactNode;
+  readonly copiedLabel?: React.ReactNode;
+  readonly copyFailedLabel?: React.ReactNode;
+  readonly onCopy?: (text: string) => void;
+  readonly onCopyError?: (error: unknown) => void;
+}
+
+export function CodeBlock({
+  copyText,
+  copyLabel,
+  copiedLabel,
+  copyFailedLabel,
+  onCopy,
+  onCopyError,
+  children,
+  className,
+  ...rest
+}: CodeBlockProps) {
+  const { messages } = useUi();
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const text = copyText ?? (typeof children === 'string' ? children : '');
+
+  const reset = () => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setState('idle'), 1_500);
+  };
+
+  const copyValue = async () => {
+    try {
+      if (typeof navigator === 'undefined' || !navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+        throw new Error('clipboard-unavailable');
+      }
+      await navigator.clipboard.writeText(text);
+      setState('copied');
+      onCopy?.(text);
+    } catch (error) {
+      setState('failed');
+      onCopyError?.(error);
+    }
+    reset();
+  };
+
+  const label =
+    state === 'copied'
+      ? copiedLabel ?? messages.copied
+      : state === 'failed'
+        ? copyFailedLabel ?? messages.copyFailed
+        : copyLabel ?? messages.copy;
+
+  return (
+    <div className="dp2-code-block-wrap">
+      <pre className={join('dp2-code-block', className)} {...rest}>
+        <code>{children}</code>
+      </pre>
+      <Button
+        size="sm"
+        variant="subtle"
+        className="dp2-code-block-copy"
+        data-copy-state={state}
+        onClick={() => void copyValue()}
+        aria-live="polite"
+      >
+        {label}
+      </Button>
+    </div>
+  );
+}
+
+export interface KeyValueRowProps extends React.HTMLAttributes<HTMLDivElement> {
+  readonly label: React.ReactNode;
+  readonly value: React.ReactNode;
+}
+
+export function KeyValueRow({ label, value, className, ...rest }: KeyValueRowProps) {
+  return (
+    <div {...rest} className={join('dp2-key-value', className)}>
+      <span className="dp2-key-value-label">{label}</span>
+      <span className="dp2-key-value-value">{value}</span>
+    </div>
+  );
+}
+
+export interface StackProps extends React.HTMLAttributes<HTMLDivElement> {
+  readonly gap?: string;
+}
+
+export function Stack({ gap, className, style, ...rest }: StackProps) {
+  return (
+    <div
+      {...rest}
+      className={join('dp2-stack', className)}
+      style={{ ...style, ...(gap ? ({ '--dp2-stack-gap': gap } as React.CSSProperties) : undefined) }}
+    />
+  );
+}
+
+export interface RowProps extends React.HTMLAttributes<HTMLDivElement> {
+  readonly gap?: string;
+  readonly between?: boolean;
+  readonly wrap?: boolean;
+}
+
+export function Row({ gap, between = false, wrap = true, className, style, ...rest }: RowProps) {
+  return (
+    <div
+      {...rest}
+      className={join('dp2-row', between && 'dp2-row-between', !wrap && 'dp2-row-nowrap', className)}
+      style={{ ...style, ...(gap ? ({ '--dp2-row-gap': gap } as React.CSSProperties) : undefined) }}
+    />
+  );
+}
+
+export interface GridProps extends React.HTMLAttributes<HTMLDivElement> {
+  readonly gap?: string;
+  readonly minColumn?: string;
+}
+
+export function Grid({ gap, minColumn, className, style, ...rest }: GridProps) {
+  return (
+    <div
+      {...rest}
+      className={join('dp2-grid', className)}
+      style={{
+        ...style,
+        ...(gap ? ({ '--dp2-grid-gap': gap } as React.CSSProperties) : undefined),
+        ...(minColumn ? ({ '--dp2-grid-min': minColumn } as React.CSSProperties) : undefined),
+      }}
+    />
+  );
+}
+
+export interface CardProps extends React.HTMLAttributes<HTMLElement> {
+  readonly as?: 'div' | 'section' | 'article';
+  readonly active?: boolean;
+}
+
+export function Card({ as = 'section', active = false, className, ...rest }: CardProps) {
+  const Component = as;
+  return <Component {...rest} className={join('dp2-card', className)} data-active={active ? 'true' : undefined} />;
+}

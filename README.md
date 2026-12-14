@@ -1,116 +1,194 @@
 # dsh-provider-ui
 
-A small, provider-agnostic React 19 UI kit for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) `0.3.0+` model-provider plugins.
+Decoupled, provider-agnostic React UI kit for **DeepSeek Harness (DSH) 0.3.0** model-provider plugins.
 
-## Design Goals
+Built directly on DSH's official `--dsw-alias-*` theme tokens with **zero runtime dependencies**, layered CSS (`@layer dpui`), zoom-aware cross-plugin overlays, and native DSH preference-row ergonomics.
 
-- **Zero provider hardcoding**: Knows nothing about specific vendors, accounts, or plugin IDs. Any DSH provider plugin can use it unchanged.
-- **Zero custom token layer**: Uses DSH's existing `--dsw-alias-*` semantic tokens directly so light/dark mode and third-party DSH theme plugins work automatically.
-- **Zero runtime plugin dependency**: Bundled at build time into each consumer plugin's client bundle (`peerDependencies: { "react": "^19.3.1" }`, aligned with DSH 0.3.0's React 19 client runtime). Installing any single consumer plugin works standalone.
-- **Idempotent style mounting with in-place minor upgrades**: Multiple plugins bundling the same major style version share a single reference-counted `<style data-dpui-style="v1" data-dpui-rev="...">` element in `document.head`. Newer minor revisions upgrade the shared stylesheet automatically.
-- **Canonical DSH 0.3.0 slot alignment**:
-  - Settings panels & nav icons → `settings.section` + `settings.section.icon` (`registerProviderSettings`)
-  - Composer quota pills → `conversation.input.right` (`registerComposerQuotaSlot`) using DSH's native `useDocumentPortal()` and `useDocumentViewport()` standard slot props
+## Design Principles
 
-## Included Building Blocks
+- **Native DSH Rhythm**: Full-width preference rows (`SettingsPage`, `SettingsGroup`, `SettingsRow`) with hairline separators, indented sub-rows with vertical guide lines, `<fieldset disabled>` read-only pages, and reference-counted `scrollbar-gutter: stable`.
+- **Single-Source Design Tokens**: `src/tokens/tokens.json` generates both CSS custom properties (`:where([data-dpui="v2"])`) and TypeScript constants (`MOTION_DURATION_MS`, `LAYER_Z_INDEX`, `DSH_OFFICIAL_THEME_TOKENS`). Automatically responds to `--dsh-claude-interface-font-scale` and `body[data-dsh-claude-motion="reduced"]` when present.
+- **Unified Tactile Controls**: `SegmentedControl` and `SettingsTabs` share one `SegmentGroup` sliding-pill engine (`ResizeObserver`, `document.fonts.ready`, ancestor scale compensation, zero fly-in on initial paint). `Switch` uses an armed-motion guard so initial render is completely still and only user clicks trigger spring micro-overshoot.
+- **Zoom-Aware, Cross-Bundle Overlays**: `Popover` and `Modal` compensate CSS `zoom`, auto-flip & clamp to the viewport, render through DSH `DocumentPortal` inside `data-dpui="v2"`, and coordinate via `Symbol.for('dsh-provider-ui.overlay-registry.v2')` so separately bundled provider plugins never stack overlapping popovers.
+- **Zero Host Private Imports**: Never imports `@deepseek-ai/dsh-client-ui-primitives` or queries host DOM. All architectural invariants are enforced automatically by `npm run check:invariants`.
 
-- **Layout & navigation**: `ProviderShell`, `Tabs` (WAI-ARIA + keyboard navigation), `SegmentedControl` (`radiogroup` + keyboard navigation), `Card`, `Section`, `Row`, `Grid`, `KeyValueRow`
-- **Controls & feedback**: `Button` (`default` / `primary` / `danger`, `sm` / `md`), `ConfirmButton` (3s two-step danger confirm with `Escape` cancel), `Switch`, `SwitchRow`, `Field` (`label` or `div` + `htmlFor`), `TextInput`, `SecretInput` (show/hide toggle), `Textarea`, `Select`, `Chip`, `Tag`, `StatusDot`, `Notice`, `DirtyBar` (optional sticky mode), `CodeBlock` (optional one-click copy) — all supporting React 19 native `ref` props
-- **Provider patterns**: `ModelList` (auto search across name/id/description/group/badges/meta, empty vs. no-match state with clear button, auto grouping, visible-ID bulk actions), `QuotaProgressBar`, `ComposerQuotaPill` (DSH `DocumentPortal` popover with viewport flip/clamping, `pointerdown` outside dismissal, and `Escape` focus restoration)
-- **Slot & runtime helpers**: `mountProviderUiStyles`, `registerProviderSettings`, `registerComposerQuotaSlot`, `computePopoverPosition`, plus structural types (`DocumentPortalProps`, `DocumentViewport`, `SettingsSectionOwnerProps`, `SettingsSectionIconProps`)
+## Installation
 
-## Quick Usage
+```bash
+npm install dsh-provider-ui
+```
 
-### 1. Settings panel & icon (`settings.section` + `settings.section.icon`)
+Peer dependency: `react ^19.3.1`.
+
+## Package Subpath Exports
+
+| Import Path | Contents |
+|---|---|
+| `dsh-provider-ui` | Full public API |
+| `dsh-provider-ui/core` | Tokens, `mountProviderUiStyles`, `motionMs`, overlay positioning & zoom, `useCommittedInput`, `useSettingsDraft` |
+| `dsh-provider-ui/context` | `UiProvider`, `UiRoot`, `useUi` |
+| `dsh-provider-ui/primitives` | `Button`, `ConfirmButton`, `Switch`, `TextInput`, `SecretInput`, `Textarea`, `Select`, `Field`, `Tag`, `Chip`, `StatusDot`, `Notice`, `CodeBlock`, `KeyValueRow`, `Stack`, `Row`, `Grid`, `Card`, `SegmentGroup`, `SegmentedControl`, `Popover`, `PopoverItem`, `PopoverDivider`, `Modal` |
+| `dsh-provider-ui/settings` | `SettingsPage`, `SettingsTabs`, `SettingsGroup`, `SettingsRow`, `PreviewCards`, `DirtyBar` |
+| `dsh-provider-ui/models` | `ModelList` |
+| `dsh-provider-ui/quota` | `QuotaProgressBar`, `SegmentedQuotaBar`, `ComposerQuotaPill`, `resolveQuotaTone` |
+| `dsh-provider-ui/dsh` | `registerProviderSettings`, `registerComposerQuotaSlot`, DSH 0.3.0 slot constants & types |
+| `dsh-provider-ui/styles.css` | Pre-built `@layer dpui` stylesheet (also auto-mounted by `UiRoot`) |
+
+## Quick Start
+
+### 1. Register Settings (Dual-Seat: `settings.section` + `plugins.bundle.config`)
 
 ```tsx
 import {
-  ProviderShell,
-  Field,
+  DirtyBar,
+  ModelList,
   SecretInput,
+  SegmentedControl,
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+  SettingsTabs,
+  Switch,
   registerProviderSettings,
-  type SettingsSectionIconProps,
+  useSettingsDraft,
 } from 'dsh-provider-ui';
 
-function SettingsPanel() {
-  // ProviderShell mounts the shared stylesheet and applies data-dpui="v1"
+function ProviderSettingsPage() {
+  const { draft, dirty, saving, patch, save, discard } = useSettingsDraft({
+    source: { enabled: true, apiKey: '', mode: 'balanced' as const },
+    onSave: async (next) => { /* persist */ },
+  });
+
   return (
-    <ProviderShell title="My Provider" subtitle="Configure credentials and models">
-      <Field label="API Key" htmlFor="my-api-key">
-        <SecretInput id="my-api-key" placeholder="sk-..." />
-      </Field>
-    </ProviderShell>
+    <SettingsPage title="My Provider" description="Credentials and routing preferences">
+      <SettingsTabs
+        tabs={[
+          {
+            id: 'general',
+            label: 'General',
+            content: (
+              <SettingsGroup title="Connection">
+                <SettingsRow
+                  title="Enable provider"
+                  description="Expose configured models in the conversation picker."
+                  control={
+                    <Switch
+                      checked={draft.enabled}
+                      onChange={(enabled) => patch({ enabled })}
+                      aria-label="Enable provider"
+                    />
+                  }
+                />
+                <SettingsRow
+                  title="API Key"
+                  sub
+                  disabled={!draft.enabled}
+                  note={!draft.enabled ? 'Enable the provider first.' : undefined}
+                  control={
+                    <SecretInput
+                      value={draft.apiKey}
+                      onChange={(e) => patch({ apiKey: e.target.value })}
+                    />
+                  }
+                />
+                <SettingsRow
+                  title="Routing mode"
+                  controlWidth="wide"
+                  control={
+                    <SegmentedControl
+                      ariaLabel="Routing mode"
+                      value={draft.mode}
+                      onChange={(mode) => patch({ mode })}
+                      options={[
+                        { value: 'fast', label: 'Fast' },
+                        { value: 'balanced', label: 'Balanced' },
+                        { value: 'deep', label: 'Deep' },
+                      ]}
+                    />
+                  }
+                />
+              </SettingsGroup>
+            ),
+          },
+          {
+            id: 'models',
+            label: 'Models',
+            content: (
+              <ModelList
+                models={[{ id: 'model-pro', name: 'Model Pro', group: 'Primary' }]}
+                enabledIds={['model-pro']}
+                onToggle={() => {}}
+              />
+            ),
+          },
+        ]}
+      />
+      <DirtyBar dirty={dirty} saving={saving} onSave={() => void save()} onDiscard={discard} />
+    </SettingsPage>
   );
 }
 
-function ProviderIcon({ size }: SettingsSectionIconProps) {
-  return <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" />;
-}
-
 export function apply(ctx: any) {
-  registerProviderSettings(
+  return registerProviderSettings(
     ctx,
-    { id: 'my-provider', order: 40, label: 'My Provider', icon: ProviderIcon },
-    SettingsPanel,
+    {
+      id: 'my-provider',
+      order: 40,
+      label: () => 'My Provider',
+      bundleKey: 'dsh-my-provider',
+      summary: () => 'Connected',
+    },
+    ProviderSettingsPage,
   );
 }
 ```
 
-### 2. Composer quota pill (`conversation.input.right`) with DSH 0.3.0 `useDocumentPortal`
+### 2. Register Composer Quota Pill (`conversation.input.right`)
 
-DSH's composer input container clips fixed overlays. In DSH 0.3.0, every mounted slot component receives `useDocumentPortal` and `useDocumentViewport` as standard props — pass them directly to `ComposerQuotaPill`:
+`registerComposerQuotaSlot` automatically bridges DSH 0.3.0's `useDocumentPortal`, `useDocumentViewport`, `useTheme`, and `useMobile` into `UiContext`—no manual portal prop drilling required.
 
 ```tsx
 import {
   ComposerQuotaPill,
   QuotaProgressBar,
-  KeyValueRow,
-  resolveQuotaTone,
+  SegmentedQuotaBar,
   registerComposerQuotaSlot,
-  type DocumentPortalComponent,
-  type DocumentViewport,
 } from 'dsh-provider-ui';
 
-interface QuotaPillSlotProps {
-  useDocumentPortal: () => DocumentPortalComponent;
-  useDocumentViewport: () => DocumentViewport;
-}
-
-function QuotaPill({ useDocumentPortal, useDocumentViewport }: QuotaPillSlotProps) {
-  const DocumentPortal = useDocumentPortal();
-  const viewport = useDocumentViewport();
-
+function MyQuotaPill() {
   return (
-    <ComposerQuotaPill
-      portal={DocumentPortal}
-      viewport={viewport}
-      label="Quota"
-      value="82%"
-      ariaLabel="Quota 82%"
-      tone={resolveQuotaTone(82)}
-      miniBars={[{ pct: 82, label: '5h window' }]}
-      popoverTitle="Usage"
-    >
-      <QuotaProgressBar pct={82} label="5h window" />
-      <KeyValueRow label="Resets" value="in 2h 14m" />
+    <ComposerQuotaPill label="68%" title="Quota" percent={68} onRefresh={() => {}}>
+      <QuotaProgressBar label="Daily allowance" percent={68} />
+      <SegmentedQuotaBar
+        label="Breakdown"
+        total={100}
+        segments={[
+          { id: 'chat', label: 'Chat', value: 22, tone: 'brand', valueText: '22%' },
+          { id: 'code', label: 'Code', value: 10, tone: 'ok', valueText: '10%' },
+        ]}
+      />
     </ComposerQuotaPill>
   );
 }
 
 export function apply(ctx: any) {
-  registerComposerQuotaSlot(ctx, { id: 'my-provider-quota', order: 10 }, QuotaPill);
+  return registerComposerQuotaSlot(ctx, { id: 'my-provider-quota', order: 20 }, MyQuotaPill);
 }
 ```
 
-### 3. Styling Contract (`data-dpui="v1"`)
+## Architecture & Invariants
 
-`ProviderShell` and `ComposerQuotaPill` popovers automatically mount the shared stylesheet and set `data-dpui="v1"` on their root container. If you render primitives standalone without `ProviderShell`, call `mountProviderUiStyles()` in an effect and add `data-dpui="v1"` to your outer wrapper so focus-visible rings and base typography apply consistently.
+Unidirectional 5-layer dependency graph enforced by `scripts/check-invariants.mjs`:
 
-## Development
+```text
+tokens (0) -> core (1) -> context (2) -> primitives (3) -> patterns (4) -> adapters (5)
+```
 
-Requires Node.js `>=24.22.3` (aligned with DSH 0.3.0).
+## Development & Verification
 
 ```bash
-npm install
-npm run check
+npm run build             # Generate tokens & layered CSS + compile TypeScript
+npm run check:invariants  # Enforce layer boundaries, DSH token whitelist, and CSS rules
+npm run check             # Full build + invariants + Node/happy-dom test suite
+npm run test:browser      # Real Headless Chrome CDP geometry, zoom, container & theme tests
 ```

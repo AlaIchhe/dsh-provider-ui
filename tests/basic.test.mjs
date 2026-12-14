@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import React, { act } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  Button,
+  Card,
+  Chip,
+  CodeBlock,
+  ConfirmButton,
+  Field,
+  Grid,
+  KeyValueRow,
+  Notice,
+  Row,
+  SecretInput,
+  Select,
+  Stack,
+  StatusDot,
+  Switch,
+  Tag,
+  TextInput,
+  Textarea,
+  UiProvider,
+} from '../dist/index.js';
+import { withDom } from './dom.mjs';
+
+test('Switch stays un-animated (no data-moved) on initial paint and arms only after click', async () => {
+  await withDom(async ({ container, root }) => {
+    let checked = false;
+    const render = () =>
+      React.createElement(Switch, {
+        checked,
+        'aria-label': 'Enable',
+        onChange: (next) => {
+          checked = next;
+        },
+      });
+
+    await act(async () => root.render(render()));
+    const btn = container.querySelector('button[role="switch"]');
+    assert.equal(btn.getAttribute('aria-checked'), 'false');
+    assert.equal(btn.getAttribute('data-moved'), null);
+
+    await act(async () => btn.click());
+    await act(async () => root.render(render()));
+    assert.equal(checked, true);
+    assert.equal(btn.getAttribute('aria-checked'), 'true');
+    assert.equal(btn.getAttribute('data-moved'), 'true');
+  });
+});
+
+test('ConfirmButton requires second click, supports Escape cancel, and uses UiProvider messages', async () => {
+  await withDom(async ({ container, root, win }) => {
+    let confirmed = 0;
+    await act(async () =>
+      root.render(
+        React.createElement(
+          UiProvider,
+          { messages: { confirm: '确认删除' } },
+          React.createElement(ConfirmButton, {
+            label: '删除',
+            onConfirm: () => {
+              confirmed += 1;
+            },
+          }),
+        ),
+      ),
+    );
+    const btn = container.querySelector('button');
+    assert.equal(btn.textContent, '删除');
+
+    await act(async () => btn.click());
+    assert.equal(confirmed, 0);
+    assert.equal(btn.textContent, '确认删除');
+    assert.equal(btn.getAttribute('data-confirming'), 'true');
+
+    await act(async () => {
+      btn.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    assert.equal(btn.textContent, '删除');
+
+    await act(async () => btn.click());
+    await act(async () => btn.click());
+    assert.equal(confirmed, 1);
+  });
+});
+
+test('SecretInput toggles password visibility with localized aria-label', async () => {
+  await withDom(async ({ container, root }) => {
+    await act(async () =>
+      root.render(
+        React.createElement(
+          UiProvider,
+          { messages: { showSecret: '显示', hideSecret: '隐藏' } },
+          React.createElement(SecretInput, { defaultValue: 'sk-123' }),
+        ),
+      ),
+    );
+    const input = container.querySelector('input');
+    const toggle = container.querySelector('button');
+    assert.equal(input.type, 'password');
+    assert.equal(toggle.getAttribute('aria-label'), '显示');
+
+    await act(async () => toggle.click());
+    assert.equal(input.type, 'text');
+    assert.equal(toggle.getAttribute('aria-label'), '隐藏');
+  });
+});
+
+test('CodeBlock handles clipboard success and failure cleanly', async () => {
+  await withDom(async ({ container, root }) => {
+    let copied = '';
+    let errored = false;
+
+    // 1. Failure when clipboard unavailable
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    });
+    await act(async () =>
+      root.render(
+        React.createElement(
+          CodeBlock,
+          {
+            copyText: 'npm i dsh-provider-ui',
+            onCopy: (text) => { copied = text; },
+            onCopyError: () => { errored = true; },
+          },
+          'npm i dsh-provider-ui',
+        ),
+      ),
+    );
+    const btn = container.querySelector('.dp2-code-block-copy');
+    await act(async () => btn.click());
+    assert.equal(errored, true);
+    assert.equal(btn.getAttribute('data-copy-state'), 'failed');
+
+    // 2. Success when clipboard available
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      value: { writeText: async () => undefined },
+      configurable: true,
+    });
+    await act(async () => btn.click());
+    assert.equal(copied, 'npm i dsh-provider-ui');
+    assert.equal(btn.getAttribute('data-copy-state'), 'copied');
+  });
+});
+
+test('Basic form, feedback, and layout primitives render clean SSR markup', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(
+      Stack,
+      { gap: '16px' },
+      React.createElement(
+        Row,
+        { between: true },
+        React.createElement(Button, { variant: 'primary', loading: true }, 'Save'),
+        React.createElement(Tag, { tone: 'ok' }, 'Active'),
+        React.createElement(Chip, { active: true }, 'Filter'),
+        React.createElement(StatusDot, { tone: 'warn' }),
+      ),
+      React.createElement(Notice, { kind: 'error' }, 'Failed'),
+      React.createElement(
+        Field,
+        { label: 'Endpoint', required: true, error: 'Required' },
+        React.createElement(TextInput, { defaultValue: '' }),
+      ),
+      React.createElement(Textarea, { defaultValue: 'notes' }),
+      React.createElement(Select, { defaultValue: 'a' }, React.createElement('option', { value: 'a' }, 'A')),
+      React.createElement(
+        Grid,
+        { minColumn: '160px' },
+        React.createElement(Card, { active: true }, React.createElement(KeyValueRow, { label: 'Region', value: 'US' })),
+      ),
+    ),
+  );
+  assert.match(html, /dp2-button/);
+  assert.match(html, /aria-busy="true"/);
+  assert.match(html, /role="alert"/);
+  assert.match(html, /dp2-card"[^>]*data-active="true"/);
+});

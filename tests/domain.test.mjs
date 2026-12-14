@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import React, { act } from 'react';
+import {
+  ComposerQuotaPill,
+  ModelList,
+  QuotaProgressBar,
+  SegmentedQuotaBar,
+  resolveQuotaTone,
+} from '../dist/index.js';
+import { withDom } from './dom.mjs';
+
+test('resolveQuotaTone distinguishes 0% error from unknown, disabled, and stale', () => {
+  assert.equal(resolveQuotaTone(0), 'error');
+  assert.equal(resolveQuotaTone(10), 'error');
+  assert.equal(resolveQuotaTone(25), 'warn');
+  assert.equal(resolveQuotaTone(75), 'ok');
+  assert.equal(resolveQuotaTone(null), 'idle');
+  assert.equal(resolveQuotaTone(undefined), 'idle');
+  assert.equal(resolveQuotaTone(Number.NaN), 'idle');
+  assert.equal(resolveQuotaTone(90, { stale: true }), 'warn');
+  assert.equal(resolveQuotaTone(90, { disabled: true }), 'idle');
+});
+
+test('ModelList supports search, group folding, filtered-only batch toggle, and row actions', async () => {
+  await withDom(async ({ container, root }) => {
+    const models = [
+      { id: 'm-fast', name: 'Fast Model', group: 'Core', tags: ['fast'] },
+      { id: 'm-pro', name: 'Pro Model', group: 'Core', tags: [{ label: 'new', tone: 'brand' }] },
+      { id: 'm-locked', name: 'Locked Model', group: 'Legacy', disabled: true },
+    ];
+    let enabled = new Set(['m-fast']);
+    const toggled = [];
+    const batchCalls = [];
+    let search = '';
+
+    const render = () =>
+      React.createElement(ModelList, {
+        models,
+        enabledIds: enabled,
+        search,
+        onSearchChange: (q) => { search = q; },
+        onToggle: (id, next) => {
+          toggled.push([id, next]);
+          enabled = new Set(enabled);
+          if (next) enabled.add(id);
+          else enabled.delete(id);
+        },
+        onBatchToggle: (ids, next) => {
+          batchCalls.push([ids, next]);
+        },
+        renderActions: (model) =>
+          React.createElement('span', { className: 'custom-row-action' }, model.id),
+      });
+
+    await act(async () => root.render(render()));
+    assert.equal(container.querySelectorAll('.dp2-model-row').length, 3);
+    assert.equal(container.querySelectorAll('.custom-row-action').length, 3);
+
+    // Collapse 'Core' group
+    const groupButtons = container.querySelectorAll('.dp2-model-group-toggle');
+    await act(async () => groupButtons[0].click());
+    assert.equal(container.querySelectorAll('.dp2-model-row').length, 1);
+    await act(async () => groupButtons[0].click());
+    assert.equal(container.querySelectorAll('.dp2-model-row').length, 3);
+
+    // Filter to 'Pro' -> batch enable only includes actionable filtered 'm-pro'
+    search = 'pro';
+    await act(async () => root.render(render()));
+    assert.equal(container.querySelectorAll('.dp2-model-row').length, 1);
+
+    const enableAllBtn = Array.from(container.querySelectorAll('.dp2-model-toolbar-actions button')).find(
+      (b) => b.textContent === 'Enable all',
+    );
+    await act(async () => enableAllBtn.click());
+    assert.deepEqual(batchCalls, [[['m-pro'], true]]);
+
+    // Clear search button resets query
+    await act(async () => container.querySelector('.dp2-model-search-clear').click());
+    assert.equal(search, '');
+  });
+});
+
+test('QuotaProgressBar, SegmentedQuotaBar, and ComposerQuotaPill render accurately', async () => {
+  await withDom(async ({ container, root, document }) => {
+    document.body.setAttribute('data-dsh-claude-motion', 'reduced');
+    let refreshed = 0;
+
+    await act(async () =>
+      root.render(
+        React.createElement(
+          ComposerQuotaPill,
+          {
+            label: '68%',
+            title: 'Quota',
+            percent: 68,
+            onRefresh: () => { refreshed += 1; },
+          },
+          React.createElement(QuotaProgressBar, { label: 'Primary', percent: 0 }),
+          React.createElement(QuotaProgressBar, { label: 'Unknown', percent: null }),
+          React.createElement(SegmentedQuotaBar, {
+            label: 'Usage',
+            total: 100,
+            segments: [
+              { id: 'a', label: 'Chat', value: 40, tone: 'brand', valueText: '40%' },
+              { id: 'b', label: 'Code', value: 20, tone: 'ok', valueText: '20%' },
+            ],
+          }),
+        ),
+      ),
+    );
+
+    const pill = container.querySelector('.dp2-quota-pill');
+    assert.equal(pill.getAttribute('data-tone'), 'ok');
+    await act(async () => pill.click());
+
+    const bars = container.querySelectorAll('[role="progressbar"]');
+    assert.equal(bars.length, 2);
+    assert.equal(bars[0].getAttribute('aria-valuenow'), '0');
+    assert.equal(bars[1].getAttribute('aria-valuenow'), null);
+
+    const slices = container.querySelectorAll('.dp2-segmented-quota-slice');
+    assert.equal(slices.length, 2);
+
+    const refreshBtn = container.querySelector('.dp2-quota-popover-footer button');
+    await act(async () => refreshBtn.click());
+    assert.equal(refreshed, 1);
+  });
+});

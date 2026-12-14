@@ -1,7 +1,7 @@
 {
   "name": "dsh-provider-ui",
-  "version": "0.3.0",
-  "description": "Decoupled, provider-agnostic React UI kit for DeepSeek Harness (DSH) model-provider plugins. Built directly on DSH --dsw-alias-* theme tokens with zero runtime dependencies.",
+  "version": "1.0.0",
+  "description": "Decoupled, provider-agnostic React UI kit for DeepSeek Harness (DSH) model-provider plugins. Built on official DSH --dsw-alias-* theme tokens with layered CSS, zoom-aware overlays, and zero runtime dependencies.",
   "license": "MIT",
   "author": "AlaIchhe",
   "homepage": "https://github.com/AlaIchhe/dsh-provider-ui#readme",
@@ -23,6 +23,35 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    },
+    "./context": {
+      "types": "./dist/context/index.d.ts",
+      "default": "./dist/context/index.js"
+    },
+    "./primitives": {
+      "types": "./dist/primitives/index.d.ts",
+      "default": "./dist/primitives/index.js"
+    },
+    "./settings": {
+      "types": "./dist/patterns/settings/index.d.ts",
+      "default": "./dist/patterns/settings/index.js"
+    },
+    "./models": {
+      "types": "./dist/patterns/models/index.d.ts",
+      "default": "./dist/patterns/models/index.js"
+    },
+    "./quota": {
+      "types": "./dist/patterns/quota/index.d.ts",
+      "default": "./dist/patterns/quota/index.js"
+    },
+    "./dsh": {
+      "types": "./dist/adapters/dsh/index.d.ts",
+      "default": "./dist/adapters/dsh/index.js"
+    },
+    "./styles.css": "./dist/styles.css",
     "./package.json": "./package.json"
   },
   "files": [
@@ -30,7 +59,9 @@
     "README.md",
     "LICENSE"
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/styles.css"
+  ],
   "engines": {
     "node": ">=24.22.3"
   },
@@ -44,9 +75,13 @@
   ],
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
-    "build": "npm run clean && tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test tests/*.test.mjs",
+    "build:tokens": "node scripts/build-tokens.mjs",
+    "build:styles": "node scripts/build-styles.mjs",
+    "build": "npm run clean && npm run build:tokens && npm run build:styles && tsc -p tsconfig.json && npm run build:styles",
+    "typecheck": "npm run build:tokens && npm run build:styles && tsc -p tsconfig.json --noEmit",
+    "check:invariants": "node scripts/check-invariants.mjs",
+    "test": "npm run build && npm run check:invariants && node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.e2e.mjs",
     "check": "npm run test"
   },
   "peerDependencies": {

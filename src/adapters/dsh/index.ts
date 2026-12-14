@@ -1,0 +1,26 @@
+export {
+  COMPOSER_QUOTA_SLOT,
+  PLUGIN_BUNDLE_CONFIG_SLOT,
+  PLUGIN_ROW_CONFIG_SLOT,
+  SETTINGS_SECTION_ICON_SLOT,
+  SETTINGS_SECTION_SLOT,
+  registerComposerQuotaSlot,
+  registerProviderSettings,
+} from './slots.js';
+export type {
+  ComposerQuotaSlotMeta,
+  Disposer,
+  DshClientContext,
+  DshComposerSlotProps,
+  DshConfigFormSnapshot,
+  DshConfigPageForm,
+  DshPluginConfigViewProps,
+  DshSettingsSectionIconProps,
+  DshSettingsSectionProps,
+  DshSlotRegistrationOptions,
+  DshSlotRegistry,
+  DshStandardSlotProps,
+  DshThemeDefinition,
+  DshThemeSnapshot,
+  ProviderSettingsMeta,
+} from './types.js';

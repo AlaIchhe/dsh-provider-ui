@@ -1,0 +1,468 @@
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties, ReactElement, ReactNode } from 'react';
+import {
+  acquireModal,
+  acquirePopover,
+  inPageRect,
+  inPageViewport,
+  isTopModal,
+  pageViewport,
+  pageZoomFactor,
+  resolveOverlayPosition,
+  type OverlayAlign,
+  type OverlayPosition,
+  type OverlaySide,
+} from '../../core/overlay/index.js';
+import { motionMs } from '../../core/motion.js';
+import { UiRoot, useUi } from '../../context/index.js';
+
+function mergeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
+  return (value: T | null) => {
+    for (const ref of refs) {
+      if (typeof ref === 'function') ref(value);
+      else if (ref && 'current' in ref) {
+        (ref as React.MutableRefObject<T | null>).current = value;
+      }
+    }
+  };
+}
+
+function focusables(root: HTMLElement | null): HTMLElement[] {
+  if (!root) return [];
+  return Array.from(
+    root.querySelectorAll<HTMLElement>(
+      'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((node) => !node.closest('[inert]') && !node.hidden);
+}
+
+function useAnimatedPresence(open: boolean, ref: React.RefObject<HTMLElement | null>) {
+  const [present, setPresent] = useState(open);
+  const [visible, setVisible] = useState(open);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(
+    () => () => {
+      if (timer.current !== undefined) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (open) {
+      if (timer.current !== undefined) {
+        clearTimeout(timer.current);
+        timer.current = undefined;
+      }
+      setPresent(true);
+      queueMicrotask(() => setVisible(true));
+      return;
+    }
+    if (!present) return;
+    setVisible(false);
+    const node = ref.current;
+    const duration = node ? motionMs(node, 'exit') : 0;
+    if (duration <= 0) {
+      setPresent(false);
+      return;
+    }
+    timer.current = setTimeout(() => {
+      timer.current = undefined;
+      setPresent(false);
+    }, duration);
+  }, [open, present, ref]);
+
+  return { present, visible };
+}
+
+function canOpen(element: HTMLElement | null): boolean {
+  return element !== null && !element.closest('[inert]');
+}
+
+function overlayStyle(position: OverlayPosition | null, visible: boolean): CSSProperties {
+  return {
+    ...(position
+      ? {
+          left: `${position.left}px`,
+          top: `${position.top}px`,
+          maxHeight: `${position.maxHeight}px`,
+          transformOrigin: position.transformOrigin,
+        }
+      : {}),
+    ...(visible ? {} : { pointerEvents: 'none' }),
+  };
+}
+
+export interface PopoverProps {
+  readonly trigger: ReactElement<Record<string, unknown>>;
+  readonly title: ReactNode;
+  readonly children?: ReactNode;
+  readonly open?: boolean;
+  readonly defaultOpen?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
+  readonly closeLabel?: string;
+  readonly className?: string;
+  readonly side?: OverlaySide;
+  readonly align?: OverlayAlign;
+}
+
+export function Popover({
+  trigger,
+  title,
+  children,
+  open: controlledOpen,
+  defaultOpen = false,
+  onOpenChange,
+  closeLabel,
+  className,
+  side = 'above',
+  align = 'end',
+}: PopoverProps) {
+  const ui = useUi();
+  const resolvedCloseLabel = closeLabel ?? ui.messages.close;
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
+  const [position, setPosition] = useState<OverlayPosition | null>(null);
+  const { present, visible } = useAnimatedPresence(open, panelRef);
+  const instanceId = useId();
+  const id = `dp2-popover-${instanceId}`;
+  const releaseRef = useRef<(() => void) | null>(null);
+
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (next && !canOpen(triggerRef.current)) return;
+      if (next) openerRef.current = triggerRef.current;
+      if (!isControlled) setUncontrolledOpen(next);
+      onOpenChange?.(next);
+    },
+    [isControlled, onOpenChange],
+  );
+
+  const measure = useCallback(() => {
+    const anchor = triggerRef.current;
+    const panel = panelRef.current;
+    if (!anchor || !panel || typeof window === 'undefined') return;
+    const factor = pageZoomFactor(anchor.ownerDocument);
+    const anchorRect = inPageRect(anchor.getBoundingClientRect(), factor);
+    const viewport = ui.viewport
+      ? inPageViewport(ui.viewport, factor)
+      : pageViewport(window, factor);
+    setPosition(
+      resolveOverlayPosition(
+        anchorRect,
+        {
+          width: panel.offsetWidth || 280,
+          height: panel.offsetHeight || 160,
+        },
+        viewport,
+        { side, align },
+      ),
+    );
+  }, [align, side, ui.viewport]);
+
+  useLayoutEffect(() => {
+    if (!present) return;
+    measure();
+    const panel = panelRef.current;
+    const anchor = triggerRef.current;
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (observer) {
+      if (panel) observer.observe(panel);
+      if (anchor) observer.observe(anchor);
+    }
+    const onReposition = () => measure();
+    window.addEventListener('resize', onReposition);
+    window.addEventListener('scroll', onReposition, true);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', onReposition);
+      window.removeEventListener('scroll', onReposition, true);
+    };
+  }, [measure, present]);
+
+  useEffect(() => {
+    if (!present || !open) return;
+    releaseRef.current?.();
+    releaseRef.current = acquirePopover(id, () => setOpen(false));
+    return () => {
+      releaseRef.current?.();
+      releaseRef.current = null;
+    };
+  }, [id, open, present, setOpen]);
+
+  const handleEscape = useCallback(
+    (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setOpen(false);
+      queueMicrotask(() => openerRef.current?.focus());
+    },
+    [setOpen],
+  );
+
+  useEffect(() => {
+    if (!present || !open || typeof document === 'undefined') return;
+    const onPointerDown = (event: Event) => {
+      const target = event.target as Node | null;
+      if (!target || triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    if (!ui.portal) {
+      document.addEventListener('keydown', handleEscape, true);
+    }
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      if (!ui.portal) {
+        document.removeEventListener('keydown', handleEscape, true);
+      }
+    };
+  }, [handleEscape, open, present, setOpen, ui.portal]);
+
+  const existingRef = (trigger.props as { ref?: React.Ref<HTMLElement> }).ref;
+  const existingOnClick = (trigger.props as { onClick?: (event: React.MouseEvent) => void }).onClick;
+
+  const triggerWithHandlers = React.cloneElement(trigger, {
+    ref: mergeRefs(existingRef, triggerRef),
+    'aria-haspopup': 'dialog',
+    'aria-expanded': open,
+    onClick: (event: React.MouseEvent) => {
+      existingOnClick?.(event);
+      if (!event.defaultPrevented) setOpen(!open);
+    },
+  });
+
+  const panel = present ? (
+    <div
+      ref={panelRef}
+      className={className ? `dp2-popover ${className}` : 'dp2-popover'}
+      data-open={visible ? 'true' : 'false'}
+      data-placement={position?.side ?? side}
+      role="dialog"
+      aria-label={typeof title === 'string' ? title : undefined}
+      style={overlayStyle(position, visible)}
+      tabIndex={-1}
+    >
+      <div className="dp2-overlay-head">
+        <strong className="dp2-overlay-title">{title}</strong>
+        <button
+          type="button"
+          className="dp2-overlay-close"
+          aria-label={resolvedCloseLabel}
+          onClick={() => {
+            setOpen(false);
+            queueMicrotask(() => openerRef.current?.focus());
+          }}
+        >
+          {resolvedCloseLabel}
+        </button>
+      </div>
+      <div className="dp2-overlay-body">{children}</div>
+    </div>
+  ) : null;
+
+  const Portal = ui.portal;
+  const renderedPanel = panel ? (
+    Portal ? (
+      <Portal onKeyDownCapture={handleEscape}>
+        <UiRoot contents>{panel}</UiRoot>
+      </Portal>
+    ) : (
+      panel
+    )
+  ) : null;
+
+  return (
+    <>
+      {triggerWithHandlers}
+      {renderedPanel}
+    </>
+  );
+}
+
+export interface PopoverItemProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  readonly icon?: ReactNode;
+  readonly description?: ReactNode;
+}
+
+export function PopoverItem({
+  icon,
+  description,
+  className,
+  children,
+  type = 'button',
+  ...props
+}: PopoverItemProps) {
+  return (
+    <button
+      {...props}
+      type={type}
+      className={className ? `dp2-popover-item ${className}` : 'dp2-popover-item'}
+    >
+      {icon ? (
+        <span className="dp2-popover-item-icon" aria-hidden="true">
+          {icon}
+        </span>
+      ) : null}
+      <span className="dp2-popover-item-text">
+        <span className="dp2-popover-item-label">{children}</span>
+        {description !== undefined ? (
+          <span className="dp2-popover-item-desc">{description}</span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+export function PopoverDivider({ className }: { readonly className?: string }) {
+  return <hr className={className ? `dp2-popover-divider ${className}` : 'dp2-popover-divider'} />;
+}
+
+export type ModalSize = 'sm' | 'md' | 'lg';
+
+export interface ModalProps {
+  readonly open: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
+  readonly title: ReactNode;
+  readonly children?: ReactNode;
+  readonly footer?: ReactNode;
+  readonly size?: ModalSize;
+  readonly closeLabel?: string;
+  readonly className?: string;
+}
+
+export function Modal({
+  open,
+  onOpenChange,
+  title,
+  children,
+  footer,
+  size = 'md',
+  closeLabel,
+  className,
+}: ModalProps) {
+  const ui = useUi();
+  const resolvedCloseLabel = closeLabel ?? ui.messages.close;
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const { present, visible } = useAnimatedPresence(open, panelRef);
+  const instanceId = useId();
+  const id = `dp2-modal-${instanceId}`;
+  const releaseRef = useRef<(() => void) | null>(null);
+
+  const requestClose = useCallback(() => {
+    onOpenChange?.(false);
+    queueMicrotask(() => openerRef.current?.focus());
+  }, [onOpenChange]);
+
+  useEffect(() => {
+    if (!present || !open) return;
+    releaseRef.current?.();
+    releaseRef.current = acquireModal(id, requestClose);
+    return () => {
+      releaseRef.current?.();
+      releaseRef.current = null;
+    };
+  }, [id, open, present, requestClose]);
+
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      if (!isTopModal(id)) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        requestClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !panelRef.current) return;
+      const nodes = focusables(panelRef.current);
+      if (nodes.length === 0) {
+        event.preventDefault();
+        panelRef.current.focus();
+        return;
+      }
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    },
+    [id, requestClose],
+  );
+
+  useEffect(() => {
+    if (!present || !open || typeof document === 'undefined') return;
+    if (!ui.portal) {
+      document.addEventListener('keydown', handleKeyDown, true);
+    }
+    const first = focusables(panelRef.current)[0];
+    queueMicrotask(() => (first ?? panelRef.current)?.focus());
+    return () => {
+      if (!ui.portal) {
+        document.removeEventListener('keydown', handleKeyDown, true);
+      }
+    };
+  }, [handleKeyDown, open, present, ui.portal]);
+
+  useLayoutEffect(() => {
+    if (open && typeof document !== 'undefined' && document.activeElement && document.activeElement !== document.body) {
+      openerRef.current = document.activeElement as HTMLElement;
+    }
+  }, [open]);
+
+  const panel = present ? (
+    <div
+      className="dp2-modal-scrim"
+      data-open={visible ? 'true' : 'false'}
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget && isTopModal(id)) {
+          requestClose();
+        }
+      }}
+    >
+      <div
+        ref={panelRef}
+        className={className ? `dp2-modal ${className}` : 'dp2-modal'}
+        data-size={size}
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === 'string' ? title : undefined}
+        tabIndex={-1}
+      >
+        <div className="dp2-overlay-head">
+          <strong className="dp2-overlay-title">{title}</strong>
+          <button
+            type="button"
+            className="dp2-overlay-close"
+            aria-label={resolvedCloseLabel}
+            onClick={requestClose}
+          >
+            {resolvedCloseLabel}
+          </button>
+        </div>
+        <div className="dp2-overlay-body">{children}</div>
+        {footer !== undefined ? <div className="dp2-overlay-foot">{footer}</div> : null}
+      </div>
+    </div>
+  ) : null;
+
+  const Portal = ui.portal;
+  if (!panel) return null;
+  return Portal ? (
+    <Portal onKeyDownCapture={handleKeyDown}>
+      <UiRoot contents>{panel}</UiRoot>
+    </Portal>
+  ) : (
+    panel
+  );
+}
+
+export type { OverlayAlign, OverlaySide };
