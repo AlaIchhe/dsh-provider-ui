@@ -19,6 +19,7 @@ export type {
   DshSettingsSectionProps,
   DshSlotRegistrationOptions,
   DshSlotRegistry,
+  DshSnapshotSelectorHook,
   DshStandardSlotProps,
   DshThemeDefinition,
   DshThemeSnapshot,

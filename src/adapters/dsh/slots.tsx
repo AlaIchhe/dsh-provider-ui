@@ -23,17 +23,29 @@ export const COMPOSER_QUOTA_SLOT = 'conversation.input.right' as const;
 
 function toDisposer(handle: Disposer | { dispose: Disposer } | void): Disposer {
   if (typeof handle === 'function') return handle;
-  if (handle && typeof handle.dispose === 'function') return () => handle.dispose();
+  if (handle && typeof handle.dispose === 'function') {
+    return () => {
+      handle.dispose();
+    };
+  }
   return () => undefined;
 }
 
-function resolveThemeMode(snapshot: DshThemeSnapshot | undefined, fallback?: UiThemeMode): UiThemeMode | undefined {
+function resolveThemeMode(
+  value: UiThemeMode | DshThemeSnapshot | undefined,
+  fallback?: UiThemeMode,
+): UiThemeMode | undefined {
   if (fallback) return fallback;
-  const active = snapshot?.active;
+  if (value === 'dark' || value === 'light') return value;
+  const active = value?.active;
   if (!active) return undefined;
   if (active.colorScheme === 'dark' || active.dark === true) return 'dark';
   if (active.colorScheme === 'light' || active.dark === false) return 'light';
   return undefined;
+}
+
+function selectThemeMode(snapshot: DshThemeSnapshot | undefined): UiThemeMode | undefined {
+  return resolveThemeMode(snapshot);
 }
 
 function resolveMessages(
@@ -44,28 +56,29 @@ function resolveMessages(
 
 function withSlotRegistration(
   slots: DshSlotRegistry,
-  slotName: string,
+  options: DshSlotRegistrationOptions,
   component: React.ComponentType<any>,
-  options?: DshSlotRegistrationOptions,
 ): Disposer {
   if (typeof slots.inject === 'function') {
     let innerDispose: Disposer = () => undefined;
     const outerDispose = toDisposer(
-      slots.inject(slotName, () => {
-        innerDispose = toDisposer(slots.register(slotName, component, options));
+      slots.inject(options.name, () => {
+        innerDispose = toDisposer(slots.register(options, component));
         return () => {
-          innerDispose();
+          const dispose = innerDispose;
           innerDispose = () => undefined;
+          dispose();
         };
       }),
     );
     return () => {
-      innerDispose();
+      const dispose = innerDispose;
       innerDispose = () => undefined;
+      dispose();
       outerDispose();
     };
   }
-  return toDisposer(slots.register(slotName, component, options));
+  return toDisposer(slots.register(options, component));
 }
 
 function withSlotsService(ctx: DshClientContext, register: (slots: DshSlotRegistry) => Disposer): Disposer {
@@ -76,8 +89,9 @@ function withSlotsService(ctx: DshClientContext, register: (slots: DshSlotRegist
     if (!slots || disposed) return () => undefined;
     activeDispose = register(slots);
     return () => {
-      activeDispose();
+      const dispose = activeDispose;
       activeDispose = () => undefined;
+      dispose();
     };
   };
 
@@ -92,8 +106,9 @@ function withSlotsService(ctx: DshClientContext, register: (slots: DshSlotRegist
     );
     return () => {
       disposed = true;
-      activeDispose();
+      const dispose = activeDispose;
       activeDispose = () => undefined;
+      dispose();
       scopeDispose();
     };
   }
@@ -116,9 +131,9 @@ function wrapWithUiBridge<P extends DshStandardSlotProps & { readonly close?: ()
   function BridgedSlotEntry(props: P) {
     const portal = props.useDocumentPortal?.();
     const viewport = props.useDocumentViewport?.();
-    const themeSnapshot = props.useTheme?.();
+    const rawTheme = props.useTheme?.(selectThemeMode) as UiThemeMode | DshThemeSnapshot | undefined;
     const isMobile = props.useMobile?.() ?? false;
-    const theme = resolveThemeMode(themeSnapshot, options.theme);
+    const theme = resolveThemeMode(rawTheme, options.theme);
     const messages = resolveMessages(options.messages);
 
     return (
@@ -161,10 +176,16 @@ export function registerProviderSettings<P extends DshSettingsSectionProps & Par
     theme: meta.theme,
   });
 
-  const SummaryComponent = meta.summary;
+  const SummaryEntry = meta.summary
+    ? wrapWithUiBridge(meta.summary, {
+        embedded: true,
+        messages: meta.messages,
+        theme: meta.theme,
+      })
+    : null;
   const PluginConfigEntry: React.ComponentType<DshPluginConfigViewProps> = (props) => {
     if (props.view === 'summary') {
-      return SummaryComponent ? <SummaryComponent {...props} /> : null;
+      return SummaryEntry ? <SummaryEntry {...props} /> : null;
     }
     return <EmbeddedPageEntry {...(props as unknown as P)} />;
   };
@@ -174,36 +195,64 @@ export function registerProviderSettings<P extends DshSettingsSectionProps & Par
     const disposers: Disposer[] = [];
 
     disposers.push(
-      withSlotRegistration(slots, SETTINGS_SECTION_SLOT, SectionEntry, {
-        id: meta.id,
-        order: meta.order,
-        label: meta.label,
-      }),
+      withSlotRegistration(
+        slots,
+        {
+          name: SETTINGS_SECTION_SLOT,
+          id: meta.id,
+          ...(meta.order !== undefined ? { order: meta.order } : {}),
+          label: meta.label,
+          ...(meta.locale !== undefined ? { locale: meta.locale } : {}),
+          ...(meta.priority !== undefined ? { priority: meta.priority } : {}),
+          ...(meta.inject !== undefined ? { inject: meta.inject } : {}),
+        },
+        SectionEntry,
+      ),
     );
 
     if (meta.icon) {
       disposers.push(
-        withSlotRegistration(slots, SETTINGS_SECTION_ICON_SLOT, meta.icon, {
-          id: meta.id,
-        }),
+        withSlotRegistration(
+          slots,
+          {
+            name: SETTINGS_SECTION_ICON_SLOT,
+            id: meta.id,
+            ...(meta.priority !== undefined ? { priority: meta.priority } : {}),
+          },
+          meta.icon,
+        ),
       );
     }
 
     if (meta.bundleKey) {
       disposers.push(
-        withSlotRegistration(slots, PLUGIN_BUNDLE_CONFIG_SLOT, PluginConfigEntry, {
-          id: meta.bundleKey,
-          key: meta.bundleKey,
-        }),
+        withSlotRegistration(
+          slots,
+          {
+            name: PLUGIN_BUNDLE_CONFIG_SLOT,
+            key: meta.bundleKey,
+            ...(meta.locale !== undefined ? { locale: meta.locale } : {}),
+            ...(meta.priority !== undefined ? { priority: meta.priority } : {}),
+            ...(meta.inject !== undefined ? { inject: meta.inject } : {}),
+          },
+          PluginConfigEntry,
+        ),
       );
     }
 
     if (meta.rowKey) {
       disposers.push(
-        withSlotRegistration(slots, PLUGIN_ROW_CONFIG_SLOT, PluginConfigEntry, {
-          id: meta.rowKey,
-          key: meta.rowKey,
-        }),
+        withSlotRegistration(
+          slots,
+          {
+            name: PLUGIN_ROW_CONFIG_SLOT,
+            key: meta.rowKey,
+            ...(meta.locale !== undefined ? { locale: meta.locale } : {}),
+            ...(meta.priority !== undefined ? { priority: meta.priority } : {}),
+            ...(meta.inject !== undefined ? { inject: meta.inject } : {}),
+          },
+          PluginConfigEntry,
+        ),
       );
     }
 
@@ -232,9 +281,18 @@ export function registerComposerQuotaSlot<P extends DshComposerSlotProps>(
   });
 
   return withSlotsService(ctx, (slots) =>
-    withSlotRegistration(slots, COMPOSER_QUOTA_SLOT, BridgedComposer, {
-      id: meta.id,
-      order: meta.order,
-    }),
+    withSlotRegistration(
+      slots,
+      {
+        name: COMPOSER_QUOTA_SLOT,
+        id: meta.id,
+        ...(meta.order !== undefined ? { order: meta.order } : {}),
+        ...(meta.label !== undefined ? { label: meta.label } : {}),
+        ...(meta.locale !== undefined ? { locale: meta.locale } : {}),
+        ...(meta.priority !== undefined ? { priority: meta.priority } : {}),
+        ...(meta.inject !== undefined ? { inject: meta.inject } : {}),
+      },
+      BridgedComposer,
+    ),
   );
 }

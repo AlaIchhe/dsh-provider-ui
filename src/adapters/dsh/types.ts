@@ -13,10 +13,15 @@ export interface DshThemeSnapshot {
   readonly revision?: number;
 }
 
+export type DshSnapshotSelectorHook<T> = <S>(
+  selector: (snapshot: T) => S,
+  equal?: (left: S, right: S) => boolean,
+) => S;
+
 export interface DshStandardSlotProps {
   readonly useDocumentPortal?: () => UiPortalComponent;
   readonly useDocumentViewport?: () => OverlayViewport;
-  readonly useTheme?: () => DshThemeSnapshot;
+  readonly useTheme?: DshSnapshotSelectorHook<DshThemeSnapshot>;
   readonly useMobile?: () => boolean;
 }
 
@@ -56,17 +61,20 @@ export interface DshComposerSlotProps extends DshStandardSlotProps {
 export type Disposer = () => void;
 
 export interface DshSlotRegistrationOptions {
+  readonly name: string;
   readonly id?: string;
   readonly key?: string;
   readonly order?: number;
   readonly label?: string | (() => string);
+  readonly locale?: string;
+  readonly priority?: number;
+  readonly inject?: (...args: any[]) => Record<string, unknown>;
 }
 
 export interface DshSlotRegistry {
   readonly register: (
-    slot: string,
+    options: DshSlotRegistrationOptions,
     component: React.ComponentType<any>,
-    options?: DshSlotRegistrationOptions,
   ) => Disposer | { dispose: Disposer } | void;
   readonly inject?: (slot: string, callback: () => Disposer | void) => Disposer | { dispose: Disposer } | void;
 }
@@ -85,6 +93,9 @@ export interface ProviderSettingsMeta {
   readonly order?: number;
   readonly label: string | (() => string);
   readonly icon?: React.ComponentType<DshSettingsSectionIconProps>;
+  readonly locale?: string;
+  readonly priority?: number;
+  readonly inject?: (...args: any[]) => Record<string, unknown>;
   /** Optional `plugins.bundle.config` key (package name) for dual-seat plugin settings. */
   readonly bundleKey?: string;
   /** Optional `plugins.row.config` key (`<package>#<rowId>`). */
@@ -100,6 +111,10 @@ export interface ProviderSettingsMeta {
 export interface ComposerQuotaSlotMeta {
   readonly id: string;
   readonly order?: number;
+  readonly label?: string | (() => string);
+  readonly locale?: string;
+  readonly priority?: number;
+  readonly inject?: (...args: any[]) => Record<string, unknown>;
   readonly messages?: Partial<UiMessages> | (() => Partial<UiMessages>);
   readonly theme?: UiThemeMode;
 }
