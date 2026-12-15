@@ -33,13 +33,28 @@ test('SettingsPage renders native row hierarchy, variants, and readOnly fieldset
           disabled: true,
           note: 'Enable parent option first',
         }),
+        React.createElement(SettingsRow, {
+          title: 'Managed row',
+          note: 'Owned by another plugin',
+          noteTone: 'accent',
+        }),
+        React.createElement(SettingsRow, {
+          title: 'Warning row',
+          note: 'Applies after restart',
+          noteTone: 'warn',
+        }),
       ),
     ),
   );
   assert.match(html, /data-dpui="v2"/);
   assert.match(html, /dp2-settings-page/);
-  assert.match(html, /dp2-settings-group-title/);
+  assert.match(html, /role="heading" aria-level="2" class="dp2-settings-title"/);
+  assert.match(html, /role="heading" aria-level="3" class="dp2-settings-group-title"/);
+  assert.doesNotMatch(html, /<h[1-4]\b/);
   assert.match(html, /data-sub="true"/);
+  assert.match(html, /dp2-settings-row-note" data-tone="muted"/);
+  assert.match(html, /dp2-settings-row-note" data-tone="accent"/);
+  assert.match(html, /dp2-settings-row-note" data-tone="warn"/);
   assert.match(html, /dp2-settings-fieldset[^>]*disabled/);
 });
 

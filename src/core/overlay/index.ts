@@ -45,30 +45,30 @@ export interface OverlayPosition {
   readonly transformOrigin: string;
 }
 
-const ZOOM_ATTRIBUTE_CANDIDATES = [
-  'data-dsh-claude-page-zoom',
-  'data-dpui-page-zoom',
-] as const;
+const ZOOM_ATTRIBUTE = 'data-dpui-page-zoom';
 
-/** Read the page zoom factor used by DSH skin plugins, defaulting to 1. */
+function parseCssZoom(raw: string | undefined): number | null {
+  if (!raw || raw === 'normal') return null;
+  const value = raw.endsWith('%') ? Number.parseFloat(raw) / 100 : Number.parseFloat(raw);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** Read the effective page CSS zoom factor, defaulting to 1. */
 export function pageZoomFactor(
   doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
 ): number {
   if (!doc) return 1;
-  for (const attr of ZOOM_ATTRIBUTE_CANDIDATES) {
-    const raw = doc.body?.getAttribute(attr);
-    if (raw) {
-      const value = Number.parseFloat(raw);
-      if (Number.isFinite(value) && value > 0) return value;
-    }
+  const attrRaw = doc.body?.getAttribute(ZOOM_ATTRIBUTE) ?? doc.documentElement?.getAttribute(ZOOM_ATTRIBUTE);
+  if (attrRaw) {
+    const value = Number.parseFloat(attrRaw);
+    if (Number.isFinite(value) && value > 0) return value;
   }
   const win = doc.defaultView ?? (typeof window === 'undefined' ? undefined : window);
-  if (doc.body && win && typeof win.getComputedStyle === 'function') {
-    const raw = win.getComputedStyle(doc.body).zoom;
-    if (raw && raw !== 'normal') {
-      const value = raw.endsWith('%') ? Number.parseFloat(raw) / 100 : Number.parseFloat(raw);
-      if (Number.isFinite(value) && value > 0) return value;
-    }
+  if (win && typeof win.getComputedStyle === 'function') {
+    const bodyZoom = doc.body ? parseCssZoom(win.getComputedStyle(doc.body).zoom) : null;
+    if (bodyZoom !== null && bodyZoom !== 1) return bodyZoom;
+    const rootZoom = doc.documentElement ? parseCssZoom(win.getComputedStyle(doc.documentElement).zoom) : null;
+    if (rootZoom !== null && rootZoom !== 1) return rootZoom;
   }
   return 1;
 }

@@ -8,6 +8,8 @@ export interface SettingsRowProps extends Omit<React.HTMLAttributes<HTMLDivEleme
   readonly lead?: React.ReactNode;
   readonly children?: React.ReactNode;
   readonly note?: React.ReactNode;
+  /** Tone for `note`: `'muted'` (default), `'accent'` (ownership/availability status), or `'warn'`. */
+  readonly noteTone?: 'muted' | 'accent' | 'warn';
   readonly sub?: boolean;
   readonly nested?: boolean;
   readonly disabled?: boolean;
@@ -24,6 +26,7 @@ export function SettingsRow({
   lead,
   children,
   note,
+  noteTone = 'muted',
   sub = false,
   nested = false,
   disabled = false,
@@ -53,7 +56,11 @@ export function SettingsRow({
           {aside !== undefined ? <div className="dp2-settings-row-aside">{aside}</div> : null}
         </div>
         {description !== undefined ? <div className="dp2-settings-row-description">{description}</div> : null}
-        {note !== undefined ? <div className="dp2-settings-row-note">{note}</div> : null}
+        {note !== undefined ? (
+          <div className="dp2-settings-row-note" data-tone={noteTone}>
+            {note}
+          </div>
+        ) : null}
       </div>
       {content !== undefined ? <div className="dp2-settings-row-control">{content}</div> : null}
     </div>

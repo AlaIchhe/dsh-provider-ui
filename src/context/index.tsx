@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useInsertionEffect, useMemo, useState } from 'react';
 import type React from 'react';
 import {
   DEFAULT_UI_MESSAGES,
@@ -122,13 +122,21 @@ export function UiRoot({
     typeof document === 'undefined' ? undefined : detectDocumentTheme(document),
   );
 
+  useInsertionEffect(() => mountProviderUiStyles(), []);
   useEffect(() => {
-    const unmount = mountProviderUiStyles();
-    setDetectedTheme(detectDocumentTheme(document));
-    return unmount;
+    const sync = () => setDetectedTheme(detectDocumentTheme(document));
+    sync();
+    const observer = new window.MutationObserver(sync);
+    for (const root of [document.documentElement, document.body]) {
+      observer.observe(root, { attributeFilter: ['class', 'data-ds-dark-theme'] });
+    }
+    return () => observer.disconnect();
   }, []);
 
-  const resolvedTheme = themeProp ?? ui.theme ?? detectedTheme;
+  const docTheme: UiThemeMode = detectedTheme ?? 'light';
+  const explicitTheme = themeProp ?? ui.theme;
+  const resolvedTheme = explicitTheme ?? detectedTheme;
+  const forcedTheme = explicitTheme && explicitTheme !== docTheme ? explicitTheme : undefined;
   const mergedStyle = contents ? { display: 'contents', ...style } : style;
 
   return (
@@ -138,6 +146,7 @@ export function UiRoot({
       className={className ? `dp2-root ${className}` : 'dp2-root'}
       data-dpui={PROVIDER_UI_STYLE_VERSION}
       data-dpui-theme={resolvedTheme}
+      data-dpui-theme-force={forcedTheme}
       style={mergedStyle}
     >
       {children}

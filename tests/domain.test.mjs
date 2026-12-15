@@ -83,7 +83,7 @@ test('ModelList supports search, group folding, filtered-only batch toggle, and 
 
 test('QuotaProgressBar, SegmentedQuotaBar, and ComposerQuotaPill render accurately', async () => {
   await withDom(async ({ container, root, document }) => {
-    document.body.setAttribute('data-dsh-claude-motion', 'reduced');
+    document.body.setAttribute('data-dpui-motion', 'reduced');
     let refreshed = 0;
 
     await act(async () =>

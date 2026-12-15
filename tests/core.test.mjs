@@ -57,18 +57,25 @@ test('stylesheet mounting is ref-counted and upgrades higher revisions in place'
 test('dist/styles.css is emitted and matches PROVIDER_UI_STYLES', async () => {
   const raw = await fs.readFile(path.join(rootDir, 'dist/styles.css'), 'utf8');
   assert.equal(raw, PROVIDER_UI_STYLES);
-  assert.equal(DSH_OFFICIAL_THEME_TOKENS.length, 14);
+  assert.equal(DSH_OFFICIAL_THEME_TOKENS.length, 32);
+  assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--ds-font-family-code'));
+  assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-alias-border-l3'));
+  assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-alias-bg-mask-1'));
+  assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-focus-ring-color'));
+  assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-radius-md'));
+  assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-specific-selector'));
+  assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-font-family'));
   assert.ok(LAYER_Z_INDEX.modal > LAYER_Z_INDEX.popover);
 });
 
-test('motionMs respects body[data-dsh-claude-motion="reduced"] and token fallbacks', async () => {
+test('motionMs respects body[data-dpui-motion="reduced"] and token fallbacks', async () => {
   await withDom(async ({ document }) => {
     const el = document.createElement('div');
     document.body.appendChild(el);
     assert.equal(isReducedMotion(el), false);
     assert.equal(motionMs(el, 'open'), MOTION_DURATION_MS.open);
 
-    document.body.setAttribute('data-dsh-claude-motion', 'reduced');
+    document.body.setAttribute('data-dpui-motion', 'reduced');
     assert.equal(isReducedMotion(el), true);
     assert.equal(motionMs(el, 'open'), 0);
     assert.equal(motionMs(el, 'exit'), 0);
@@ -78,7 +85,7 @@ test('motionMs respects body[data-dsh-claude-motion="reduced"] and token fallbac
 test('pageZoomFactor, inPageRect, and inPageViewport compensate CSS zoom attributes', async () => {
   await withDom(async ({ document }) => {
     assert.equal(pageZoomFactor(document), 1);
-    document.body.setAttribute('data-dsh-claude-page-zoom', '1.25');
+    document.body.setAttribute('data-dpui-page-zoom', '1.25');
     assert.equal(pageZoomFactor(document), 1.25);
 
     const rect = inPageRect({ top: 125, right: 500, bottom: 250, left: 250, width: 250, height: 125 }, 1.25);

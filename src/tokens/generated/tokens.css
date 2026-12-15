@@ -1,44 +1,10 @@
 /* AUTO-GENERATED FROM src/tokens/tokens.json — DO NOT EDIT DIRECTLY */
-:where([data-dpui="v2"]) {
-  --dpui-text: var(--dsw-alias-label-primary, #1f2328);
-  --dpui-muted: var(--dsw-alias-label-secondary, #59636e);
-  --dpui-accent: var(--dsw-alias-brand-primary, #2563eb);
-  --dpui-success: var(--dsw-alias-state-success-primary, #16a34a);
-  --dpui-warning: var(--dsw-alias-state-warn-primary, #d97706);
-  --dpui-error: var(--dsw-alias-state-error-primary, #dc2626);
-  --dpui-idle: var(--dsw-alias-state-idle-primary, #6b7280);
-  --dpui-base: var(--dsw-alias-bg-base, #ffffff);
-  --dpui-surface: var(--dsw-alias-bg-layer-1, #f6f8fa);
-  --dpui-track: var(--dsw-alias-bg-layer-2, #eef1f5);
-  --dpui-overlay: var(--dsw-alias-bg-overlay, #ffffff);
-  --dpui-sidebar: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1, #f6f8fa));
-  --dpui-line: var(--dsw-alias-border-l2, rgba(31, 35, 40, 0.1));
-  --dpui-border: var(--dsw-alias-border-l1, rgba(31, 35, 40, 0.16));
-  --dpui-on-accent: #ffffff;
-  --dpui-plate: var(--dsw-alias-bg-overlay, #ffffff);
-  --dpui-plate-hover: var(--dsw-alias-bg-layer-1, #f6f8fa);
-  --dpui-hover: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 6%, transparent);
-  --dpui-active: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 10%, transparent);
-  --dpui-selected: var(--dsw-alias-bg-overlay, #ffffff);
-  --dpui-switch-track: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 18%, transparent);
-  --dpui-switch-thumb: #ffffff;
-  --dpui-scrim: rgba(15, 23, 42, 0.36);
-  --dpui-shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.08), 0 0 0 0.5px rgba(20, 20, 19, 0.06);
-  --dpui-shadow: 0 10px 28px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.08);
-  --dpui-focus-ring: color-mix(in srgb, var(--dsw-alias-brand-primary, #2563eb) 36%, transparent);
-  --dpui-r-xs: 6px;
-  --dpui-r-sm: 8px;
-  --dpui-r-md: 10px;
-  --dpui-r-lg: 14px;
-  --dpui-r-pill: 999px;
-  --dpui-fs-xs: calc(11.5px * var(--dpui-font-scale, var(--dsh-claude-interface-font-scale, 1)));
-  --dpui-fs-sm: calc(12.5px * var(--dpui-font-scale, var(--dsh-claude-interface-font-scale, 1)));
-  --dpui-fs-md: calc(13.5px * var(--dpui-font-scale, var(--dsh-claude-interface-font-scale, 1)));
-  --dpui-fs-lg: calc(16px * var(--dpui-font-scale, var(--dsh-claude-interface-font-scale, 1)));
+:where(:root, :host) {
+  --dpui-dur-none: 0ms;
   --dpui-dur-instant: 80ms;
   --dpui-dur-feedback: 120ms;
-  --dpui-dur-exit: 140ms;
-  --dpui-dur-open: 200ms;
+  --dpui-dur-exit: 120ms;
+  --dpui-dur-open: 250ms;
   --dpui-dur-slide: 220ms;
   --dpui-dur-bounce: 280ms;
   --dpui-ease: cubic-bezier(0.2, 0, 0, 1);
@@ -47,29 +13,129 @@
   --dpui-ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
   --dpui-spring: cubic-bezier(0.32, 0.72, 0, 1);
   --dpui-dist-nudge: 4px;
-  --dpui-dist-travel: 10px;
+  --dpui-dist-travel: 8px;
   --dpui-dist-switch-overshoot: 1px;
   --dpui-scale-dropdown: 0.97;
+  --dpui-scale-dropdown-exit: 0.99;
   --dpui-scale-dialog: 0.96;
-  --dpui-blur-enter: 2px;
+  --dpui-blur-enter: 3px;
   --dpui-layer-sticky: 10;
   --dpui-layer-popover: 10000;
   --dpui-layer-modal: 10100;
   --dpui-layer-tooltip: 10200;
 }
 
-:where([data-dpui="v2"][data-dpui-theme="dark"]),
-:where([data-ds-dark-theme] [data-dpui="v2"]:not([data-dpui-theme="light"])),
-:where(html.dark [data-dpui="v2"]:not([data-dpui-theme="light"])) {
-  --dpui-plate: color-mix(in srgb, var(--dsw-alias-bg-overlay, #262930) 92%, #ffffff 8%);
-  --dpui-plate-hover: color-mix(in srgb, var(--dsw-alias-bg-overlay, #262930) 84%, #ffffff 16%);
-  --dpui-hover: rgba(255, 255, 255, 0.07);
-  --dpui-active: rgba(255, 255, 255, 0.12);
-  --dpui-selected: rgba(255, 255, 255, 0.14);
-  --dpui-switch-track: rgba(255, 255, 255, 0.22);
+:where(body, :host) {
+  --dpui-font-mono: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  --dpui-text: var(--dsw-alias-label-primary, #1f2328);
+  --dpui-muted: var(--dsw-alias-label-secondary, #59636e);
+  --dpui-subtle: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary, #76808c));
+  --dpui-caption: var(--dsw-alias-label-caption, var(--dsw-alias-label-tertiary, #8c959f));
+  --dpui-accent: var(--dsw-alias-brand-primary, #2563eb);
+  --dpui-success: var(--dsw-alias-state-success-primary, #16a34a);
+  --dpui-warning: var(--dsw-alias-state-warn-primary, #d97706);
+  --dpui-error: var(--dsw-alias-state-error-primary, #dc2626);
+  --dpui-idle: var(--dsw-alias-state-idle-primary, #6b7280);
+  --dpui-base: var(--dsw-alias-bg-base, #ffffff);
+  --dpui-surface: var(--dsw-alias-bg-layer-1, #f6f8fa);
+  --dpui-overlay: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-overlay, #ffffff));
+  --dpui-sidebar: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1, #f6f8fa));
+  --dpui-line: var(--dsw-alias-border-l1, rgba(31, 35, 40, 0.06));
+  --dpui-on-accent: var(--dsw-alias-label-primary-foreground, #ffffff);
+  --dpui-on-color: var(--dsw-alias-label-on-color, #ffffff);
+  --dpui-track: var(--dsw-alias-interactive-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 6%, transparent));
+  --dpui-card: var(--dsw-alias-bg-layer-1, #ffffff);
+  --dpui-border: var(--dsw-alias-border-l2, rgba(31, 35, 40, 0.12));
+  --dpui-border-hover: var(--dsw-alias-border-l3, rgba(31, 35, 40, 0.2));
+  --dpui-plate: var(--dsw-alias-bg-layer-1, #f6f8fa);
+  --dpui-plate-hover: var(--dsw-alias-bg-layer-2, #eef1f5);
+  --dpui-hover: var(--dsw-alias-interactive-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 6%, transparent));
+  --dpui-active: var(--dsw-alias-interactive-bg-active, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 10%, transparent));
+  --dpui-selected: var(--dsw-alias-bg-base, #ffffff);
+  --dpui-pill-shadow: 0 1px 2px rgba(20, 20, 19, 0.08);
+  --dpui-switch-track: var(--dsw-alias-interactive-bg-active, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 14%, transparent));
+  --dpui-switch-thumb: var(--dsw-alias-bg-base, #ffffff);
+  --dpui-scrim: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.24));
+  --dpui-shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.18);
+  --dpui-shadow: 0 10px 32px rgba(20, 20, 19, 0.16), 0 2px 8px rgba(20, 20, 19, 0.08);
+  --dpui-modal-shadow: 0 24px 64px rgba(20, 20, 19, 0.2), 0 4px 12px rgba(20, 20, 19, 0.1);
+  --dpui-focus-ring: color-mix(in srgb, var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, #4176e6))) 36%, transparent);
+  --dpui-r-xs: var(--dsw-radius-xs, 4px);
+  --dpui-r-sm: var(--dsw-radius-sm, 8px);
+  --dpui-r-md: var(--dsw-radius-md, 12px);
+  --dpui-r-lg: var(--dsw-radius-lg, 16px);
+  --dpui-r-pill: 999px;
+  --dpui-fs-xs: calc(12px * var(--dpui-font-scale, 1));
+  --dpui-fs-sm: calc(13px * var(--dpui-font-scale, 1));
+  --dpui-fs-md: calc(14px * var(--dpui-font-scale, 1));
+  --dpui-fs-lg: calc(15px * var(--dpui-font-scale, 1));
+}
+
+/* Re-evaluate --dpui-font-scale at [data-dpui="v2"] so subtree scaling works on :root, body, or UiRoot */
+:where([data-dpui="v2"]) {
+  --dpui-fs-xs: calc(12px * var(--dpui-font-scale, 1));
+  --dpui-fs-sm: calc(13px * var(--dpui-font-scale, 1));
+  --dpui-fs-md: calc(14px * var(--dpui-font-scale, 1));
+  --dpui-fs-lg: calc(15px * var(--dpui-font-scale, 1));
+}
+
+:where(body[data-ds-dark-theme], html[data-ds-dark-theme] body, html.dark body, body.dark) {
+  --dpui-track: var(--dsw-specific-selector, var(--dsw-alias-bg-layer-2, #353638));
+  --dpui-card: var(--dsw-alias-bg-layer-1, #232324);
+  --dpui-border: var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.09));
+  --dpui-border-hover: var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.18));
+  --dpui-plate: var(--dsw-alias-bg-layer-1, #232324);
+  --dpui-plate-hover: var(--dsw-alias-bg-layer-2, #2c2c2e);
+  --dpui-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.08));
+  --dpui-active: var(--dsw-alias-interactive-bg-active, rgba(255, 255, 255, 0.14));
+  --dpui-selected: var(--dsw-alias-interactive-bg-active, rgba(255, 255, 255, 0.14));
+  --dpui-pill-shadow: none;
+  --dpui-switch-track: var(--dsw-specific-selector, rgba(255, 255, 255, 0.22));
   --dpui-switch-thumb: #ffffff;
-  --dpui-scrim: rgba(0, 0, 0, 0.58);
-  --dpui-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32), inset 0 0.5px 0 rgba(255, 255, 255, 0.1);
-  --dpui-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.32);
-  --dpui-focus-ring: color-mix(in srgb, var(--dsw-alias-brand-primary, #60a5fa) 48%, transparent);
+  --dpui-scrim: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.5));
+  --dpui-shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.24);
+  --dpui-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.45);
+  --dpui-modal-shadow: 0 24px 64px rgba(0, 0, 0, 0.56), 0 4px 12px rgba(0, 0, 0, 0.36);
+  --dpui-focus-ring: color-mix(in srgb, var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, #7aaaff))) 48%, transparent);
+}
+
+/* Explicit subtree theme override only when UiRoot forces a mode differing from document */
+:where([data-dpui="v2"][data-dpui-theme-force="light"]) {
+  --dpui-track: var(--dsw-alias-interactive-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 6%, transparent));
+  --dpui-card: var(--dsw-alias-bg-layer-1, #ffffff);
+  --dpui-border: var(--dsw-alias-border-l2, rgba(31, 35, 40, 0.12));
+  --dpui-border-hover: var(--dsw-alias-border-l3, rgba(31, 35, 40, 0.2));
+  --dpui-plate: var(--dsw-alias-bg-layer-1, #f6f8fa);
+  --dpui-plate-hover: var(--dsw-alias-bg-layer-2, #eef1f5);
+  --dpui-hover: var(--dsw-alias-interactive-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 6%, transparent));
+  --dpui-active: var(--dsw-alias-interactive-bg-active, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 10%, transparent));
+  --dpui-selected: var(--dsw-alias-bg-base, #ffffff);
+  --dpui-pill-shadow: 0 1px 2px rgba(20, 20, 19, 0.08);
+  --dpui-switch-track: var(--dsw-alias-interactive-bg-active, color-mix(in srgb, var(--dsw-alias-label-primary, #1f2328) 14%, transparent));
+  --dpui-switch-thumb: var(--dsw-alias-bg-base, #ffffff);
+  --dpui-scrim: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.24));
+  --dpui-shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.18);
+  --dpui-shadow: 0 10px 32px rgba(20, 20, 19, 0.16), 0 2px 8px rgba(20, 20, 19, 0.08);
+  --dpui-modal-shadow: 0 24px 64px rgba(20, 20, 19, 0.2), 0 4px 12px rgba(20, 20, 19, 0.1);
+  --dpui-focus-ring: color-mix(in srgb, var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, #4176e6))) 36%, transparent);
+}
+
+:where([data-dpui="v2"][data-dpui-theme-force="dark"]) {
+  --dpui-track: var(--dsw-specific-selector, var(--dsw-alias-bg-layer-2, #353638));
+  --dpui-card: var(--dsw-alias-bg-layer-1, #232324);
+  --dpui-border: var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.09));
+  --dpui-border-hover: var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.18));
+  --dpui-plate: var(--dsw-alias-bg-layer-1, #232324);
+  --dpui-plate-hover: var(--dsw-alias-bg-layer-2, #2c2c2e);
+  --dpui-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.08));
+  --dpui-active: var(--dsw-alias-interactive-bg-active, rgba(255, 255, 255, 0.14));
+  --dpui-selected: var(--dsw-alias-interactive-bg-active, rgba(255, 255, 255, 0.14));
+  --dpui-pill-shadow: none;
+  --dpui-switch-track: var(--dsw-specific-selector, rgba(255, 255, 255, 0.22));
+  --dpui-switch-thumb: #ffffff;
+  --dpui-scrim: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.5));
+  --dpui-shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.24);
+  --dpui-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.45);
+  --dpui-modal-shadow: 0 24px 64px rgba(0, 0, 0, 0.56), 0 4px 12px rgba(0, 0, 0, 0.36);
+  --dpui-focus-ring: color-mix(in srgb, var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, #7aaaff))) 48%, transparent);
 }

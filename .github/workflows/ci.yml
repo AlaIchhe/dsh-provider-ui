@@ -12,6 +12,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,4 +20,9 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run check
+      - run: npm pack --dry-run
+      - run: npm exec -- playwright-core install --with-deps chromium
+      - run: npm run check:release
+        env:
+          PLAYWRIGHT_CHROMIUM: '1'
+      - run: git diff --exit-code -- src/generated src/tokens/generated

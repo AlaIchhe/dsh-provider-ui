@@ -14,7 +14,7 @@ import { withDom } from './dom.mjs';
 
 test('Popover opens via trigger, renders through Portal inside data-dpui=v2, and closes on Escape/outside click', async () => {
   await withDom(async ({ container, root, document, win, createPortal }) => {
-    document.body.setAttribute('data-dsh-claude-motion', 'reduced');
+    document.body.setAttribute('data-dpui-motion', 'reduced');
 
     function HostPortal({ children, onKeyDownCapture }) {
       React.useEffect(() => {
@@ -70,7 +70,7 @@ test('Popover opens via trigger, renders through Portal inside data-dpui=v2, and
 
 test('Two Popovers are mutually exclusive across the page', async () => {
   await withDom(async ({ container, root, document }) => {
-    document.body.setAttribute('data-dsh-claude-motion', 'reduced');
+    document.body.setAttribute('data-dpui-motion', 'reduced');
     await act(async () =>
       root.render(
         React.createElement(
@@ -122,7 +122,7 @@ test('Popover ignores clicks when trigger is inside [inert]', async () => {
 
 test('Nested Modals close top-only on Escape and clean shared stack on unmount', async () => {
   await withDom(async ({ root, document, win }) => {
-    document.body.setAttribute('data-dsh-claude-motion', 'reduced');
+    document.body.setAttribute('data-dpui-motion', 'reduced');
     let outerOpen = true;
     let innerOpen = true;
     const render = () =>

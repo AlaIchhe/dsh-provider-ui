@@ -24,7 +24,7 @@ export interface CommittedInputBindings {
 }
 
 /**
- * IME-safe input state manager inspired by `dsh-claude-style`.
+ * IME-safe input state manager.
  * - Never interrupts an active CJK composition when external `value` updates.
  * - Optional debounced commit while typing, immediate commit on Enter/blur.
  * - Escape reverts to the pre-edit value and cancels any pending debounce.

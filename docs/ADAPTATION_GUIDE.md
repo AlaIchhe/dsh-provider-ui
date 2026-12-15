@@ -1,0 +1,648 @@
+# dsh-provider-ui 插件适配指南
+
+本文档面向两类 DeepSeek Harness（DSH）插件开发者，提供与 `dsh-provider-ui` 协同工作的完整契约与实战示例：
+
+- **第一类：Provider / 功能类插件（消费方）** — 使用 `dsh-provider-ui` 构建设置页、插件配置页、模型目录、对话输入框额度胶囊及交互浮层。
+- **第二类：主题 / 外观类插件（覆盖方）** — 让全局主题自动或精细地覆盖 `dsh-provider-ui` 的色彩、圆角、字体、动效与组件细节，实现零耦合视觉统一。
+
+---
+
+## 一、运行环境与兼容性基线
+
+| 项目 | 要求 | 说明 |
+| --- | --- | --- |
+| DSH 版本 | `engines.dsh: ^0.3.0-rc.1` | 契约类型与运行时测试对齐 DSH `0.3.x` 客户端插槽协议 |
+| Node.js | `>= 24.22.3` | 仅使用标准 ESM |
+| React | `peerDependencies: ^19.3.1` | **必须与宿主共享单一 React 实例**；插件打包时务必将 `react` 保持为 external |
+| 运行时依赖 | 零第三方运行时依赖 | 不依赖任何私有宿主包（禁止引入 `@deepseek-ai/dsh-client-ui-primitives`） |
+
+---
+
+## 二、Provider / 功能类插件接入指南
+
+### 2.1 安装与子路径导入
+
+```bash
+npm install dsh-provider-ui
+```
+
+在插件的 `package.json` 中确保 React 作为 `peerDependencies`（不要把 React 打进客户端 bundle）：
+
+```json
+{
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
+  "dependencies": {
+    "dsh-provider-ui": "^1.1.0"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  }
+}
+```
+
+可以直接从根入口 `dsh-provider-ui` 导入，也可以按子路径按需导入以获得更清晰的模块边界：
+
+| 子路径 | 内容 |
+| --- | --- |
+| `dsh-provider-ui` | 全量公共导出 |
+| `dsh-provider-ui/dsh` | `registerProviderSettings`、`registerComposerQuotaSlot`、DSH 0.3 插槽常量与类型 |
+| `dsh-provider-ui/context` | `UiProvider`、`UiRoot`、`useUi` |
+| `dsh-provider-ui/settings` | `SettingsPage`、`SettingsTabs`、`SettingsGroup`、`SettingsRow`、`PreviewCards`、`DirtyBar` |
+| `dsh-provider-ui/models` | `ModelList` |
+| `dsh-provider-ui/quota` | `QuotaProgressBar`、`SegmentedQuotaBar`、`ComposerQuotaPill`、`resolveQuotaTone` |
+| `dsh-provider-ui/primitives` | 全部基础原语、分段导航原语、`Popover` / `PopoverItem` / `PopoverDivider` / `Modal` |
+| `dsh-provider-ui/core` | Token 常量、`mountProviderUiStyles`、`motionMs`、浮层定位与缩放、`useSettingsDraft`、`useCommittedInput`、`useStableScrollerGutter` |
+| `dsh-provider-ui/styles.css` | 预构建的 `@layer dpui` 静态样式表 |
+
+> **样式自动挂载说明**：`UiRoot`（已被 `SettingsPage` 和 `ComposerQuotaPill` 内部自动包裹）会在 `useInsertionEffect` 中通过 `mountProviderUiStyles()` 自动向文档注入并引用计数 `@layer dpui` 样式表，**通常不需要手动导入 CSS**。仅当你的构建管线需要显式静态抽离样式时，才需 `import 'dsh-provider-ui/styles.css'`。
+
+---
+
+### 2.2 接入设置页与插件配置页（`registerProviderSettings`）
+
+`registerProviderSettings` 一次性桥接 DSH 0.3 的 4 个设置相关插槽，并自动将宿主的 `useDocumentPortal`、`useDocumentViewport`、`useTheme`、`useMobile` 注入 `UiProvider`：
+
+| 插槽常量 | 槽位名 | 触发条件 | 渲染模式 |
+| --- | --- | --- | --- |
+| `SETTINGS_SECTION_SLOT` | `settings.section` | 始终注册 | 独立设置页（`embedded: false`，自动注入 `ui.close`） |
+| `SETTINGS_SECTION_ICON_SLOT` | `settings.section.icon` | 传入 `meta.icon` 时 | 设置左侧导航图标（接收 `{ size, active }`） |
+| `PLUGIN_BUNDLE_CONFIG_SLOT` | `plugins.bundle.config` | 传入 `meta.bundleKey` 时 | 插件包管理页内嵌配置（仅渲染 `view === 'page'`，`embedded: true`） |
+| `PLUGIN_ROW_CONFIG_SLOT` | `plugins.row.config` | 传入 `meta.rowKey` 时 | 插件行管理页内嵌配置（`view === 'page'` 渲染主组件；若传入 `meta.summary`，`view === 'summary'` 渲染摘要组件） |
+
+#### Props 签名契约（重要）
+
+- **仅注册 `settings.section`**（未传 `bundleKey` 和 `rowKey`）：组件可接收 `DshSettingsSectionProps`（其中 `close: () => void` 必然存在）。
+- **同时作为插件管理配置页复用**（传了 `bundleKey` 或 `rowKey`）：组件**必须**接收联合类型 `DshSettingsPageProps`（即 `DshSettingsSectionProps | (DshPluginConfigViewProps & { view: 'page' })`）。在内嵌视图下宿主不提供 `close`，可通过 `useUi().close` 或 `'close' in props` 判空后调用。
+- **`summary` 仅配合 `rowKey` 生效**：类型系统已强制约束，未提供 `rowKey` 时不可传 `summary`。
+
+#### 完整接入示例
+
+```tsx
+import {
+  Button,
+  DirtyBar,
+  ModelList,
+  Notice,
+  SecretInput,
+  SegmentedControl,
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+  SettingsTabs,
+  StatusDot,
+  Switch,
+  TextInput,
+  registerProviderSettings,
+  useCommittedInput,
+  useSettingsDraft,
+  type DshClientContext,
+  type DshPluginConfigViewProps,
+  type DshSettingsPageProps,
+  type DshSettingsSectionIconProps,
+} from 'dsh-provider-ui';
+
+interface MyProviderConfig {
+  enabled: boolean;
+  apiKey: string;
+  baseUrl: string;
+  routeMode: 'auto' | 'fast' | 'quality';
+  enabledModels: string[];
+}
+
+function ProviderIcon({ size, active }: DshSettingsSectionIconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth={active ? 2 : 1.5} />
+    </svg>
+  );
+}
+
+function ProviderRowSummary(_props: DshPluginConfigViewProps & { view: 'summary' }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <StatusDot tone="ok" />
+      <span>已连接</span>
+    </span>
+  );
+}
+
+function ProviderSettingsView(props: DshSettingsPageProps) {
+  // 若来自 plugins.*.config，可从 props.form 读取宿主配置表单状态与只读标记
+  const writable = 'form' in props && props.form ? props.form.state.writable : true;
+
+  // 示例：接入草稿状态管理（实际项目中 source 来自你的 RPC / store / props.form）
+  const { draft, dirty, saving, error, patch, save, discard } = useSettingsDraft<MyProviderConfig>({
+    source: {
+      enabled: true,
+      apiKey: '',
+      baseUrl: 'https://api.example.com/v1',
+      routeMode: 'auto',
+      enabledModels: ['example-pro'],
+    },
+    onSave: async (next) => {
+      // 调用你的后端持久化接口或 props.form.mutate(...)
+      void next;
+    },
+  });
+
+  // CJK 输入法安全绑定：组合输入期间不被外部刷新打断，Enter/失焦提交，Esc 回滚
+  const baseUrlInput = useCommittedInput({
+    value: draft.baseUrl,
+    onCommit: (next) => patch({ baseUrl: next }),
+  });
+
+  return (
+    <SettingsPage
+      title="My Provider"
+      description="配置接口凭证、路由策略与可用模型"
+      readOnly={!writable}
+      actions={
+        <Button size="sm" onClick={() => {/* 测试连通性 */}}>
+          测试连接
+        </Button>
+      }
+    >
+      {error ? <Notice kind="error">保存失败：{String(error)}</Notice> : null}
+
+      <SettingsTabs
+        defaultValue="general"
+        tabs={[
+          {
+            value: 'general',
+            label: '常规配置',
+            content: (
+              <SettingsGroup title="连接与鉴权">
+                <SettingsRow
+                  title="启用此 Provider"
+                  description="关闭后将不再向对话界面暴露该服务商的模型"
+                  control={
+                    <Switch
+                      checked={draft.enabled}
+                      onChange={(enabled) => patch({ enabled })}
+                    />
+                  }
+                />
+                <SettingsRow
+                  sub
+                  title="API Key"
+                  description="用于鉴权的密钥，默认脱敏显示"
+                  controlWidth="wide"
+                  control={
+                    <SecretInput
+                      value={draft.apiKey}
+                      onChange={(e) => patch({ apiKey: e.target.value })}
+                      placeholder="sk-..."
+                    />
+                  }
+                />
+                <SettingsRow
+                  sub
+                  title="接口地址"
+                  note="留空时使用默认官方端点"
+                  noteTone="muted"
+                  controlWidth="wide"
+                  control={<TextInput {...baseUrlInput.inputProps} />}
+                />
+                <SettingsRow
+                  title="路由模式"
+                  controlWidth="wide"
+                  control={
+                    <SegmentedControl
+                      value={draft.routeMode}
+                      onChange={(routeMode) => patch({ routeMode })}
+                      options={[
+                        { value: 'auto', label: '自动' },
+                        { value: 'fast', label: '低延迟' },
+                        { value: 'quality', label: '高质量' },
+                      ]}
+                    />
+                  }
+                />
+              </SettingsGroup>
+            ),
+          },
+          {
+            value: 'models',
+            label: '模型目录',
+            content: (
+              <ModelList
+                models={[
+                  {
+                    id: 'example-pro',
+                    name: 'Example Pro',
+                    group: '主力模型',
+                    description: '适合复杂推理与代码生成',
+                    tags: [{ label: '推荐', tone: 'brand' }, '128K'],
+                  },
+                  {
+                    id: 'example-lite',
+                    name: 'Example Lite',
+                    group: '轻量模型',
+                    tags: ['低延迟'],
+                  },
+                ]}
+                enabledIds={draft.enabledModels}
+                onToggle={(id, enabled) => {
+                  const set = new Set(draft.enabledModels);
+                  if (enabled) set.add(id);
+                  else set.delete(id);
+                  patch({ enabledModels: Array.from(set) });
+                }}
+              />
+            ),
+          },
+        ]}
+      />
+
+      <DirtyBar
+        dirty={dirty}
+        saving={saving}
+        onSave={() => void save()}
+        onDiscard={discard}
+      />
+    </SettingsPage>
+  );
+}
+
+export function apply(ctx: DshClientContext) {
+  return registerProviderSettings(
+    ctx,
+    {
+      id: 'my-provider',
+      order: 40,
+      label: () => 'My Provider',
+      icon: ProviderIcon,
+      bundleKey: 'dsh-my-provider',
+      rowKey: 'dsh-my-provider#main',
+      summary: ProviderRowSummary,
+      messages: {
+        save: '保存更改',
+        discard: '放弃',
+        saving: '保存中…',
+        unsavedChanges: '有未保存的更改',
+        showSecret: '显示',
+        hideSecret: '隐藏',
+        searchModels: '搜索模型…',
+      },
+    },
+    ProviderSettingsView,
+  );
+}
+```
+
+> **生命周期说明**：`registerProviderSettings` 与 `registerComposerQuotaSlot` 均内部使用 `ctx.inject(['slots', 'theme', 'uiResponsive'], ...)` 和 `slots.inject(...)`，自动处理热重载与卸载清理；返回值是标准的 `Disposer`（`() => void`），可直接保存或在插件停用时调用。
+
+---
+
+### 2.3 接入对话输入框额度胶囊（`registerComposerQuotaSlot`）
+
+`registerComposerQuotaSlot` 会将你的组件注册到 DSH 0.3 的 `conversation.input.right` 插槽（对话输入栏提交按钮左侧），透传 `sessionId: string`，并自动注入 `portal`、`viewport`、`theme`、`isMobile`。
+
+```tsx
+import {
+  ComposerQuotaPill,
+  KeyValueRow,
+  QuotaProgressBar,
+  SegmentedQuotaBar,
+  Stack,
+  registerComposerQuotaSlot,
+  type DshClientContext,
+  type DshComposerSlotProps,
+} from 'dsh-provider-ui';
+
+function MyQuotaSlot({ sessionId }: DshComposerSlotProps) {
+  // 可按 sessionId 过滤：仅当当前会话选用本 Provider 时渲染
+  const remainingPercent = 68;
+  const stale = false;
+
+  return (
+    <ComposerQuotaPill
+      label={`${remainingPercent}%`}
+      title="今日额度"
+      percent={remainingPercent}
+      stale={stale}
+      onRefresh={() => {
+        /* 触发刷新额度 */
+      }}
+    >
+      <Stack gap={12}>
+        <QuotaProgressBar
+          label="日配额剩余"
+          percent={remainingPercent}
+          subtitle="次日 00:00 重置"
+        />
+        <SegmentedQuotaBar
+          label="按场景消耗"
+          total={100}
+          segments={[
+            { id: 'chat', label: '对话', value: 22, tone: 'brand', valueText: '22%' },
+            { id: 'code', label: '代码', value: 10, tone: 'ok', valueText: '10%' },
+          ]}
+        />
+        <KeyValueRow label="当前会话" value={sessionId} />
+      </Stack>
+    </ComposerQuotaPill>
+  );
+}
+
+export function apply(ctx: DshClientContext) {
+  return registerComposerQuotaSlot(
+    ctx,
+    {
+      id: 'my-provider-quota',
+      order: 20,
+      messages: {
+        refresh: '刷新',
+        refreshing: '刷新中…',
+        close: '关闭',
+        stale: '数据可能已过期',
+        unavailable: '暂不可用',
+      },
+    },
+    MyQuotaSlot,
+  );
+}
+```
+
+#### 额度色调与状态契约（`resolveQuotaTone`）
+
+`QuotaProgressBar`、`ComposerQuotaPill` 内部默认使用 `resolveQuotaTone(remainingPercent, options)` 自动推导色调，语义如下：
+
+| 条件 | 返回 `Tone` | 说明 |
+| --- | --- | --- |
+| `disabled === true` | `'idle'` | 显式禁用态 |
+| `stale === true` | `'warn'` | 缓存过期警告态 |
+| `percent` 为 `null` / `undefined` / `NaN` | `'idle'` | 未知/不可用态（**与 `0` 严格区分**） |
+| `percent <= errorThreshold`（默认 `10`） | `'error'` | 危急/耗尽态（含真实 `0%`） |
+| `percent <= warnThreshold`（默认 `30`） | `'warn'` | 低额度预警态 |
+| 其余 | `'ok'` | 充足态 |
+
+#### 跨插件浮层协同机制
+
+`Popover` 与 `Modal` 通过全局符号 `Symbol.for('dsh-provider-ui.overlay-registry.v2')` 协调：
+- 即使多个 Provider 插件各自打包了独立副本的 `dsh-provider-ui`，在同一页面中打开任意一个 `ComposerQuotaPill` / `Popover`，之前打开的其他插件浮层也会自动关闭，不会相互遮挡。
+- 多个嵌套 `Modal` 维护统一栈顶顺序，`Escape` 键与遮罩点击仅关闭当前栈顶弹窗。
+
+---
+
+### 2.4 脱离插槽适配器单独使用（自定义页面 / 独立插槽）
+
+如果你的插件需要将 `dsh-provider-ui` 组件渲染在 `registerProviderSettings` / `registerComposerQuotaSlot` 之外的自定义插槽或独立容器中，请手动包裹 `UiProvider` 和 `UiRoot`：
+
+```tsx
+import { Button, Modal, UiProvider, UiRoot, type DshStandardSlotProps } from 'dsh-provider-ui';
+
+function CustomSlotPanel(props: DshStandardSlotProps) {
+  const portal = props.useDocumentPortal();
+  const viewport = props.useDocumentViewport();
+  const colorScheme = props.useTheme((s) => s.active.colorScheme);
+  const isMobile = props.useMobile();
+
+  return (
+    <UiProvider
+      portal={portal}
+      viewport={viewport}
+      theme={colorScheme}
+      isMobile={isMobile}
+      messages={{ close: '关闭' }}
+    >
+      <UiRoot>
+        {/* 在此自由组合任意 primitives / patterns 组件 */}
+        <Button variant="primary">操作</Button>
+        <Modal open={false} title="详情">内容</Modal>
+      </UiRoot>
+    </UiProvider>
+  );
+}
+```
+
+> **为什么必须传 `portal` 与 `viewport`？**
+> DSH 面板容器常带有 `overflow: hidden` 或局部滚动。通过 `UiProvider` 传入 `useDocumentPortal()` 和 `useDocumentViewport()` 后，`Popover` / `Modal` 会自动挂载到宿主文档顶层 Portal（并包裹 `<UiRoot contents>` 保持样式作用域），同时根据真实视口边界和页面 `zoom` 进行自动翻转与防溢出夹紧。
+
+---
+
+### 2.5 国际化与内置文案覆盖（`UiMessages`）
+
+所有组件内建的英文默认文案均定义在 `UiMessages` 中，可通过以下两种方式按需覆盖（支持部分覆盖，未传字段沿用父级或默认值）：
+
+1. 在 `registerProviderSettings` / `registerComposerQuotaSlot` 的 `meta.messages` 中传入静态对象或函数 `() => Partial<UiMessages>`（适合接入 i18n 运行时动态切换语言）。
+2. 在 `<UiProvider messages={...}>` 中局部覆盖。
+
+全部 23 个可覆写文案键：
+
+| 分类 | 键名 | 默认值 |
+| --- | --- | --- |
+| 通用操作 | `confirm` / `close` / `clear` | `Confirm` / `Close` / `Clear` |
+| 密钥与代码 | `showSecret` / `hideSecret` / `copy` / `copied` / `copyFailed` | `Show` / `Hide` / `Copy` / `Copied` / `Copy failed` |
+| 草稿与保存 | `save` / `discard` / `saving` / `unsavedChanges` | `Save` / `Discard` / `Saving…` / `Unsaved changes` |
+| 刷新状态 | `refresh` / `refreshing` | `Refresh` / `Refreshing…` |
+| 模型列表 | `searchModels` / `noModels` / `noMatches` / `enableAll` / `disableAll` / `enabled` | `Filter models…` / `No models available` / `No matching models` / `Enable all` / `Disable all` / `Enabled` |
+| 额度与状态 | `stale` / `unavailable` / `disabled` | `Stale` / `Unavailable` / `Disabled` |
+
+---
+
+### 2.6 Provider 插件编写规范与避坑指南
+
+1. **不要手写 `<h1>`–`<h4>` 标签**：全局主题插件常对原生 `h1–h4` 应用衬线展示字体或大字号。请使用 `SettingsPage`、`SettingsGroup` 自带的标题属性（内部采用 `<div role="heading" aria-level={2|3}>`），既符合无障碍标准又避免排版污染。
+2. **善用 `SettingsRow` 的层级与布局属性**：
+   - 附属子项设置 `sub`（带缩进与左侧引导线）；多级嵌套设置 `nested`。
+   - 宽控件（输入框、分段器）使用 `controlWidth="wide"`；多行复杂内容（如代码块、卡片列表）使用 `layout="block"`。
+   - 行内提示使用 `note` + `noteTone="muted" | "accent" | "warn"`。
+3. **不要硬编码颜色与 `z-index`**：若插件确需补充少量自定义样式，请直接复用 `--dpui-*` 语义变量（如 `var(--dpui-text)`、`var(--dpui-muted)`、`var(--dpui-border)`、`var(--dpui-card)`、`var(--dpui-r-sm)`、`var(--dpui-layer-popover)`），确保自动兼容所有主题与明暗模式。
+4. **不要绕过 `UiRoot` 强行硬写 `theme="light"` 或 `theme="dark"`**：除非刻意做与宿主相反的局部预览块，否则保持 `theme` 与宿主一致（`registerProviderSettings` / `registerComposerQuotaSlot` 默认已对齐），这样外部主题在 `body` 上声明的变量才能零障碍穿透。
+
+---
+
+## 三、主题 / 外观类插件适配指南
+
+`dsh-provider-ui` 的样式系统专为**零耦合、零摩擦覆盖**设计：主题插件无需依赖 `dsh-provider-ui`，也无需书写 `!important` 或探测加载顺序，即可在 3 个层级上完整接管外观。
+
+### 3.1 CSS 层叠架构原理
+
+`dsh-provider-ui` 所有内置样式严格限定在三个 CSS Cascade Layer 内：
+
+```css
+@layer dpui.tokens, dpui.base, dpui.components;
+```
+
+- **零特异性默认值**：在 `@layer dpui.tokens` 中，所有默认变量均使用 `:where(...)`（特异性为 `0,0,0`）：
+  - `:where(:root, :host)`：动效时长/缓动、位移/缩放参数、`z-index` 层级。
+  - `:where(body, :host)`：浅色语义色、表面色、边框、圆角、等宽字体与字号基准。
+  - `:where(body[data-ds-dark-theme], html[data-ds-dark-theme] body, html.dark body, body.dark)`：深色表面与阴影。
+- **不遮蔽祖先覆盖**：常规模式下 `[data-dpui="v2"]` **不会**重声明颜色、表面或圆角变量（仅在子树被显式强制为与文档相反的明暗模式时，才通过 `[data-dpui-theme-force="light"|"dark"]` 重声明）。因此，主题插件写在 `html`、`body` 或 `body[data-ds-dark-theme]` 上的变量覆写会直接穿透生效。
+- **未分层 CSS 永远胜出**：依据 CSS Cascade Layers 规范，任何**未放入 `@layer`** 的普通主题样式表，无论加载早于还是晚于 `dsh-provider-ui`，优先级均无条件高于 `@layer dpui.*`。
+
+---
+
+### 3.2 三层适配策略（按推荐优先级）
+
+#### Tier 1：零感知自动适配（覆写 DSH 官方 Token，推荐）
+
+如果你的主题插件已正确覆写 DSH 官方 `--dsw-*` / `--ds-*` 变量，**无需针对 `dsh-provider-ui` 写任何额外代码**，所有 36 个组件都会自动跟随你的主题色板、圆角体系、字体与焦点环。
+
+以下是 `dsh-provider-ui` 实际绑定的全部 **32 个 DSH 官方 Token** 对照表（也是静态门禁白名单）：
+
+| 类别 | DSH 官方 Token | 映射到的 `--dpui-*` 及视觉影响 |
+| --- | --- | --- |
+| **背景表面** | `--dsw-alias-bg-base` | `--dpui-base`、浅色 `--dpui-selected`、`--dpui-switch-thumb` |
+| | `--dsw-alias-bg-layer-1` | `--dpui-surface`、`--dpui-card`、`--dpui-plate`（**注意**：卡片与分组容器直接跟随 `bg-layer-1`） |
+| | `--dsw-alias-bg-layer-2` | `--dpui-overlay`、`--dpui-plate-hover`、深色 `--dpui-track` 回退 |
+| | `--dsw-alias-bg-overlay` | `--dpui-overlay` 回退（Popover / Modal 背景） |
+| | `--dsw-alias-bg-mask-1` | `--dpui-scrim`（Modal 遮罩背景） |
+| | `--dsw-specific-sidebar-fill` | `--dpui-sidebar` |
+| | `--dsw-specific-selector` | 深色 `--dpui-track`、`--dpui-switch-track` |
+| **交互态底色** | `--dsw-alias-interactive-bg-hover` | `--dpui-hover`、浅色 `--dpui-track` |
+| | `--dsw-alias-interactive-bg-active` | `--dpui-active`、浅色 `--dpui-switch-track`、深色 `--dpui-selected` |
+| **文字与前景** | `--dsw-alias-label-primary` | `--dpui-text`（主文本、标题） |
+| | `--dsw-alias-label-secondary` | `--dpui-muted`（副标题、描述） |
+| | `--dsw-alias-label-tertiary` | `--dpui-subtle`（辅助弱化文本） |
+| | `--dsw-alias-label-caption` | `--dpui-caption`（微弱提示与元数据） |
+| | `--dsw-alias-label-primary-foreground` | `--dpui-on-accent`（主按钮文字、**开启态 `Switch` 滑块**，请确保与 `brand-primary` 有足够对比度） |
+| | `--dsw-alias-label-on-color` | `--dpui-on-color`（彩色实心徽章/危险按钮前景） |
+| **品牌与状态色** | `--dsw-alias-brand-primary` | `--dpui-accent`（主按钮、开启态 Switch、选中边框与品牌标签） |
+| | `--dsw-alias-state-business-primary` | 焦点环主色回退 |
+| | `--dsw-alias-state-success-primary` | `--dpui-success`（`ok` 色调、充足额度） |
+| | `--dsw-alias-state-warn-primary` | `--dpui-warning`（`warn` 色调、警告提示、过期态） |
+| | `--dsw-alias-state-error-primary` | `--dpui-error`（`error` 色调、危险操作、危急额度） |
+| | `--dsw-alias-state-idle-primary` | `--dpui-idle`（`idle` 色调、未知/离线态） |
+| **边框与分割线** | `--dsw-alias-border-l1` | `--dpui-line`（设置行细分割线）、深色 `--dpui-border` |
+| | `--dsw-alias-border-l2` | 浅色 `--dpui-border`、深色 `--dpui-border-hover` |
+| | `--dsw-alias-border-l3` | 浅色 `--dpui-border-hover` |
+| **圆角体系** | `--dsw-radius-xs` | `--dpui-r-xs`（默认 `4px`，小徽章/标签） |
+| | `--dsw-radius-sm` | `--dpui-r-sm`（默认 `8px`，按钮、输入框、分段项、Popover 项） |
+| | `--dsw-radius-md` | `--dpui-r-md`（默认 `12px`，卡片、设置组、提示条、代码块、Popover） |
+| | `--dsw-radius-lg` | `--dpui-r-lg`（默认 `16px`，Modal 弹窗） |
+| **字体与焦点** | `--dsw-font-family` | 全局正文字体 |
+| | `--ds-font-family-code` | `--dpui-font-mono`（`CodeBlock` 与 `ModelList` 模型 ID） |
+| | `--dsw-focus-ring-width` | `:focus-visible` 焦点环宽度 |
+| | `--dsw-focus-ring-color` | `--dpui-focus-ring` 焦点环基色 |
+
+> **锐角主题技巧**：当你的主题将 `--dsw-radius-xs/sm/md/lg` 设为 `0px`（极简/终端风格），`dsh-provider-ui` 的按钮、输入框、卡片、分组、标签页、弹窗都会自动变为直角；若希望连胶囊形控件（`Switch`、`Tag`、`Chip`、`ComposerQuotaPill`）也改为直角，只需再补一行 `--dpui-r-pill: 0px;`。
+
+---
+
+#### Tier 2：精细语义 Token 覆盖（直接覆写 `--dpui-*`）
+
+若你的主题希望微调 `dsh-provider-ui` 的局部表面对比度、阴影、字号缩放或动效节奏，可直接把未分层规则写在 `:root` 或 `body` 上（无需 `!important`、无需写 `[data-dpui="v2"]`）：
+
+```css
+/* 全局缩放与动效定制（:root 或 body 均可） */
+:root {
+  --dpui-font-scale: 1.05;          /* 等比缩放所有 --dpui-fs-xs/sm/md/lg */
+  --dpui-dur-open: 180ms;           /* 浮层展开时长 */
+  --dpui-dur-slide: 180ms;          /* 分段滑块移动时长 */
+  --dpui-r-pill: 6px;               /* 如需将胶囊圆角改为微圆角或 0px */
+}
+
+/* 浅色表面精细覆盖 */
+body {
+  --dpui-card: #fdfbf7;
+  --dpui-plate: #f4efe6;
+  --dpui-plate-hover: #ebe4d7;
+  --dpui-shadow: 0 8px 24px rgba(40, 30, 20, 0.12);
+}
+
+/* 深色表面精细覆盖 */
+body[data-ds-dark-theme] {
+  --dpui-card: #1d1e20;
+  --dpui-plate: #252629;
+  --dpui-border: rgba(255, 255, 255, 0.1);
+}
+```
+
+> **提示**：`--dpui-fs-*` 会在 `[data-dpui="v2"]` 处基于 `--dpui-font-scale` 重新计算，因此无论把 `--dpui-font-scale` 写在 `:root`、`body` 还是某个局部 `UiRoot` 容器上都能生效。
+
+---
+
+#### Tier 3：组件级未分层 CSS 定制（`.dp2-*` 与 ARIA 属性）
+
+如需对特定组件结构做风格化微调（如边框质感、字距、毛玻璃背景等），可直接编写未分层的 `.dp2-*` 选择器，它们天然覆盖 `@layer dpui.components`，无需 `!important`：
+
+```css
+/* 例：为按钮和弹窗添加自定义质感 */
+.dp2-button {
+  letter-spacing: 0.01em;
+}
+
+.dp2-popover,
+.dp2-modal {
+  backdrop-filter: blur(16px);
+}
+
+/* 例：结合稳定语义属性定位状态 */
+.dp2-switch[data-checked="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dpui-accent) 40%, transparent);
+}
+```
+
+常用稳定类名与语义属性速查：
+
+| 组件 | 稳定类名 | 稳定状态/变体属性 |
+| --- | --- | --- |
+| 根作用域 | `.dp2-root` | `[data-dpui="v2"]`、`[data-dpui-theme="light"\|"dark"]` |
+| 按钮 | `.dp2-button` | `[data-variant="default"\|"primary"\|"ghost"\|"danger"]`、`[data-size="sm"\|"md"]` |
+| 开关 | `.dp2-switch` / `.dp2-switch-thumb` | `role="switch"`、`[data-checked="true"\|"false"]` |
+| 输入类 | `.dp2-input` / `.dp2-textarea` / `.dp2-select` | 标准 `:focus-visible`、`:disabled` |
+| 分段导航 | `.dp2-segment-group` / `.dp2-segment-indicator` / `.dp2-segment-btn` | `role="tablist"`、`role="tab"`、`[data-active="true"]` |
+| 标签与提示 | `.dp2-tag` / `.dp2-chip` / `.dp2-notice` / `.dp2-dot` | `[data-tone="default"\|"brand"\|"ok"\|"warn"\|"error"\|"idle"]`、`[data-kind="info"\|"ok"\|"warn"\|"error"]` |
+| 设置页 | `.dp2-settings-page` / `.dp2-settings-group` / `.dp2-settings-row` / `.dp2-dirty-bar` | `[data-variant="section"\|"embedded"\|"card"]`、`[data-sub="true"]`、`[data-layout="inline"\|"block"]` |
+| 模型列表 | `.dp2-model-list` / `.dp2-model-row` | `[data-enabled="true"\|"false"]` |
+| 额度组件 | `.dp2-quota-pill` / `.dp2-quota-bar` / `.dp2-quota-seg` | `[data-tone]`、`[data-stale="true"]`、`[data-known="true"\|"false"]` |
+| 浮层 | `.dp2-popover` / `.dp2-popover-item` / `.dp2-modal-scrim` / `.dp2-modal` | `role="dialog"`、`[data-open="true"\|"false"]`、`[data-size="sm"\|"md"\|"lg"]` |
+
+---
+
+### 3.3 动效减弱与页面缩放协同
+
+- **动效减弱（Reduced Motion）**：
+  - `dsh-provider-ui` 同时响应系统级 `@media (prefers-reduced-motion: reduce)` 和 `body[data-dpui-motion="reduced"]`。
+  - 如果你的主题插件提供“关闭/减弱动画”开关，只需在 `document.body` 上切换 `data-dpui-motion="reduced"` 属性，所有 CSS 过渡与 JS 退场延时（`isReducedMotion()` / `motionMs()`）都会自动归零。
+- **页面缩放（CSS `zoom`）**：
+  - `dsh-provider-ui` 的浮层定位引擎（`pageZoomFactor()`）会自动检测 `document.documentElement` 与 `document.body` 的计算后 CSS `zoom`，以及可选的 `data-dpui-page-zoom` 属性，并在定位 `Popover` 时自动折算坐标与视口尺寸。
+  - 若你的主题插件通过标准 CSS `zoom` 缩放整页，**无需任何额外适配**；若采用其他非标准缩放方案，可将缩放系数同步写入 `document.body.dataset.dpuiPageZoom`（如 `"1.1"`）。
+
+---
+
+### 3.4 主题插件避坑清单
+
+1. **不要把主题样式放进排在 `dpui` 之前的 `@layer`**：保持主题样式未分层（最简单可靠），或将主题 layer 显式声明在 `dpui` 之后。
+2. **避免粗暴的全局元素规则 + `!important`**：例如 `button { border-radius: 0 !important; background: ... !important; }` 会破坏 `Switch` 滑块、幽灵按钮和分段滑块的层次感；优先使用 Tier 1 的 `--dsw-*` 和 Tier 2 的 `--dpui-*` 变量控制。
+3. **确保深色模式标记同步**：`dsh-provider-ui` 通过 `html` / `body` 上的 `data-ds-dark-theme`（或 `.dark` 类）识别深色模式；如果主题插件接管明暗切换，请保持该属性与当前色板一致。
+4. **注意主色与前景的对比度**：当深色主题采用高亮主色（如纯白、亮荧光绿）时，务必将 `--dsw-alias-label-primary-foreground` 设为深色（如 `#111111`），这样主按钮文字和开启态 `Switch` 滑块都能保持清晰可读。
+
+---
+
+## 四、联调与验收清单
+
+### Provider 插件上线前自检
+
+- [ ] `package.json` 中 `react` 为 `peerDependencies`（未打进客户端 bundle），与宿主共享同一 React 实例。
+- [ ] `engines.dsh` 与 `^0.3.0-rc.1` 兼容，源码零引入 `@deepseek-ai/dsh-client-ui-primitives`。
+- [ ] 同时注册 `settings.section` 与 `plugins.bundle.config` / `plugins.row.config` 时，组件已按 `DshSettingsPageProps` 兼容无 `close` 的内嵌模式。
+- [ ] 表单输入若可能包含中文/日文/韩文，已使用 `useCommittedInput` 或受控草稿 `useSettingsDraft`，不打断输入法组合。
+- [ ] 额度展示在 `0%`、未知（`null`）、过期（`stale`）、禁用（`disabled`）四种状态下视觉语义区分清晰。
+- [ ] 在宿主切换浅色/深色模式、调整窗口窄宽度与页面缩放后，设置行与 `Popover` / `Modal` 无错位或裁切。
+- [ ] 在存在另一个使用 `dsh-provider-ui` 的插件时，打开两个插件的额度 `Popover` 互斥关闭、无叠层。
+
+### 主题插件上线前自检
+
+- [ ] 明/暗双模式下，所有 32 个已绑定官方 `--dsw-*` Token（尤其是 `--dsw-alias-bg-layer-1`、`--dsw-alias-interactive-bg-hover/active`、`--dsw-alias-label-primary-foreground`）对比度达标。
+- [ ] 设置页分组标题（`SettingsPage` / `SettingsGroup`）字体、字重正常，未被全局展示标题规则破坏。
+- [ ] `Switch` 关闭态轨道与开启态滑块在明/暗模式下均清晰可辨。
+- [ ] `SegmentedControl` / `SettingsTabs` 的滑动高亮块位置准确，选中项与轨道之间有明确层次。
+- [ ] 锐角或大圆角主题切换时，按钮、输入框、卡片、弹窗圆角随 `--dsw-radius-*` 联动生效。
+- [ ] 开启系统 `prefers-reduced-motion: reduce` 或 `body[data-dpui-motion="reduced"]` 时，浮层与开关无残留动画。
+
+---
+
+## 五、常见问题排查
+
+| 现象 | 常见原因 | 解决方案 |
+| --- | --- | --- |
+| 组件没有样式或样式错乱 | 未包裹在 `UiRoot`（或 `SettingsPage` / `ComposerQuotaPill`）内 | 用 `<UiRoot>` 包裹组件子树，或显式导入 `dsh-provider-ui/styles.css` |
+| `Popover` 被父容器裁切或位置偏移 | 自定义插槽中未将 `useDocumentPortal()` / `useDocumentViewport()` 传入 `UiProvider` | 优先使用 `registerProviderSettings` / `registerComposerQuotaSlot`，或在自定义场景手动传给 `UiProvider` |
+| 报错 `Invalid hook call` / 上下文取不到值 | 插件打包时把 `react` 或两份 `dsh-provider-ui` 打入 bundle | 将 `react` 设为构建 external（peerDependency），保持与宿主共用同一 React 实例 |
+| 主题覆写了 `body { --dpui-* }` 却没生效 | 消费插件在 `UiRoot` 上强行传了与文档相反的 `theme` 属性（触发 `data-dpui-theme-force`），或主题样式被放进了排在 `dpui` 之前的 `@layer` | 消费插件不要硬编码不匹配的 `theme`；主题插件保持覆写规则未分层 |
+| 深色模式下开启态 `Switch` 滑块看不清 | 主题主色 `--dsw-alias-brand-primary` 较浅，但未同步设置深色 `--dsw-alias-label-primary-foreground` | 在深色主题中将 `--dsw-alias-label-primary-foreground` 设为高对比度深色 |

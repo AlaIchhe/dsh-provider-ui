@@ -42,7 +42,11 @@ function SettingsPageBody({
       {hasHeader ? (
         <header className="dp2-settings-header">
           <div className="dp2-settings-header-text">
-            {title !== undefined ? <h2 className="dp2-settings-title">{title}</h2> : null}
+            {title !== undefined ? (
+              <div role="heading" aria-level={2} className="dp2-settings-title">
+                {title}
+              </div>
+            ) : null}
             {description !== undefined ? <p className="dp2-settings-description">{description}</p> : null}
           </div>
           {actions !== undefined ? <div className="dp2-settings-header-actions">{actions}</div> : null}

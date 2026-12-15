@@ -24,16 +24,12 @@ function parseCssTimeMs(raw: string): number | null {
 
 /**
  * Detect whether motion should be reduced, honouring both the OS media query
- * and the DSH skin convention (`body[data-dsh-claude-motion="reduced"]` or
- * `body[data-dpui-motion="reduced"]`).
+ * and `body[data-dpui-motion="reduced"]`.
  */
 export function isReducedMotion(element?: Element | null): boolean {
   const doc = element?.ownerDocument ?? (typeof document === 'undefined' ? undefined : document);
   const body = doc?.body;
-  if (
-    body?.getAttribute('data-dsh-claude-motion') === 'reduced' ||
-    body?.getAttribute('data-dpui-motion') === 'reduced'
-  ) {
+  if (body?.getAttribute('data-dpui-motion') === 'reduced') {
     return true;
   }
   const win = doc?.defaultView ?? (typeof window === 'undefined' ? undefined : window);

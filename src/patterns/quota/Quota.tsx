@@ -132,8 +132,8 @@ export interface SegmentedQuotaBarProps {
 }
 
 /**
- * Multi-segment proportional bar inspired by `dsh-claude-style` context meter,
- * useful for visualizing multi-tier quota or token consumption breakdowns.
+ * Multi-segment proportional bar useful for visualizing multi-tier quota
+ * or token consumption breakdowns.
  */
 export function SegmentedQuotaBar({
   segments,

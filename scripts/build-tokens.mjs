@@ -13,11 +13,9 @@ function decls(entries) {
   return entries.map(([key, value]) => `  ${key}: ${value};`).join('\n');
 }
 
-const commonEntries = [
-  ...Object.entries(spec.surfaces.common).map(([k, v]) => [`--dpui-${k}`, v]),
-  ...Object.entries(spec.surfaces.light).map(([k, v]) => [`--dpui-${k}`, v]),
-  ...Object.entries(spec.radii).map(([k, v]) => [`--dpui-r-${k}`, v]),
-  ...Object.entries(spec.fontSizes).map(([k, v]) => [`--dpui-fs-${k}`, v]),
+// Root-level tokens that do not depend on body-scoped --dsw-* variables,
+// allowing theme plugins to override them on either :root or body.
+const rootEntries = [
   ...Object.entries(spec.motion.durations).map(([k, v]) => [`--dpui-dur-${k}`, `${v}ms`]),
   ...Object.entries(spec.motion.easings).map(([k, v]) => [k === 'ease' ? '--dpui-ease' : `--dpui-ease-${k}`, v]),
   ['--dpui-spring', spec.motion.easings.spring],
@@ -27,17 +25,48 @@ const commonEntries = [
   ...Object.entries(spec.layers).map(([k, v]) => [`--dpui-layer-${k}`, String(v)]),
 ];
 
+// Body-level tokens that resolve against official DSH --dsw-* / --ds-* tokens
+// declared on :root or body. Declaring defaults on :where(body, :host) inside
+// @layer dpui.tokens ensures:
+// 1. Official --dsw-* overrides on html or body flow through automatically.
+// 2. Unlayered body { --dpui-*: ... } overrides win without [data-dpui="v2"]
+//    re-declarations shadowing inherited values.
+const lightEntries = Object.entries(spec.surfaces.light).map(([k, v]) => [`--dpui-${k}`, v]);
+const fontSizeEntries = Object.entries(spec.fontSizes).map(([k, v]) => [`--dpui-fs-${k}`, v]);
+const bodyEntries = [
+  ...Object.entries(spec.surfaces.common).map(([k, v]) => [`--dpui-${k}`, v]),
+  ...lightEntries,
+  ...Object.entries(spec.radii).map(([k, v]) => [`--dpui-r-${k}`, v]),
+  ...fontSizeEntries,
+];
+
 const darkEntries = Object.entries(spec.surfaces.dark).map(([k, v]) => [`--dpui-${k}`, v]);
 
 const css = [
   '/* AUTO-GENERATED FROM src/tokens/tokens.json — DO NOT EDIT DIRECTLY */',
-  `:where([data-dpui="${spec.version}"]) {`,
-  decls(commonEntries),
+  ':where(:root, :host) {',
+  decls(rootEntries),
   '}',
   '',
-  `:where([data-dpui="${spec.version}"][data-dpui-theme="dark"]),`,
-  `:where([data-ds-dark-theme] [data-dpui="${spec.version}"]:not([data-dpui-theme="light"])),`,
-  `:where(html.dark [data-dpui="${spec.version}"]:not([data-dpui-theme="light"])) {`,
+  ':where(body, :host) {',
+  decls(bodyEntries),
+  '}',
+  '',
+  `/* Re-evaluate --dpui-font-scale at [data-dpui="${spec.version}"] so subtree scaling works on :root, body, or UiRoot */`,
+  `:where([data-dpui="${spec.version}"]) {`,
+  decls(fontSizeEntries),
+  '}',
+  '',
+  ':where(body[data-ds-dark-theme], html[data-ds-dark-theme] body, html.dark body, body.dark) {',
+  decls(darkEntries),
+  '}',
+  '',
+  `/* Explicit subtree theme override only when UiRoot forces a mode differing from document */`,
+  `:where([data-dpui="${spec.version}"][data-dpui-theme-force="light"]) {`,
+  decls(lightEntries),
+  '}',
+  '',
+  `:where([data-dpui="${spec.version}"][data-dpui-theme-force="dark"]) {`,
   decls(darkEntries),
   '}',
   '',

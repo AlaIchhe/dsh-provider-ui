@@ -90,9 +90,9 @@
 }
 
 .dp2-quota-bar-subtitle {
-  color: var(--dpui-muted);
+  color: var(--dpui-subtle);
   font-size: var(--dpui-fs-xs);
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .dp2-segmented-quota-legend {
@@ -107,7 +107,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--dpui-muted);
+  color: var(--dpui-subtle);
 }
 
 .dp2-segmented-quota-legend-label {
@@ -118,14 +118,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Composer pill trigger — compact and restrained for both default DSH and claude-style composer bars */
+/* Composer pill trigger — compact and restrained for DSH composer bars */
 .dp2-quota-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 26px;
   padding: 0 9px;
-  border: 1px solid var(--dpui-line);
+  border: 1px solid var(--dpui-border);
   border-radius: var(--dpui-r-pill);
   background: transparent;
   color: var(--dpui-muted);
