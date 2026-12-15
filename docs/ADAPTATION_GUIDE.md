@@ -515,7 +515,7 @@ function CustomSlotPanel(props: DshStandardSlotProps) {
 | | `--dsw-radius-md` | `--dpui-r-md`（默认 `12px`，卡片、设置组、提示条、代码块、Popover） |
 | | `--dsw-radius-lg` | `--dpui-r-lg`（默认 `16px`，Modal 弹窗） |
 | **字体与焦点** | `--dsw-font-family` | 全局正文字体 |
-| | `--ds-font-family-code` | `--dpui-font-mono`（`CodeBlock` 与 `ModelList` 模型 ID） |
+| | `--ds-font-family-code` | `--dpui-font-mono`（`CodeBlock` 等代码/等宽内容） |
 | | `--dsw-focus-ring-width` | `:focus-visible` 焦点环宽度 |
 | | `--dsw-focus-ring-color` | `--dpui-focus-ring` 焦点环基色 |
 

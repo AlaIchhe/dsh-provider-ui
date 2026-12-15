@@ -167,15 +167,6 @@
   line-height: 20px;
 }
 
-.dp2-model-row-id {
-  color: var(--dpui-subtle);
-  font-family: var(--dpui-font-mono);
-  font-size: var(--dpui-fs-xs);
-  line-height: 18px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .dp2-model-row-desc,
 .dp2-model-row-meta {
   color: var(--dpui-subtle);

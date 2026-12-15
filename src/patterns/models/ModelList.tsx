@@ -281,9 +281,6 @@ export function ModelList({
                                 );
                               })}
                             </div>
-                            {model.name !== model.id ? (
-                              <div className="dp2-model-row-id">{model.id}</div>
-                            ) : null}
                             {model.description !== undefined ? (
                               <div className="dp2-model-row-desc">{model.description}</div>
                             ) : null}
