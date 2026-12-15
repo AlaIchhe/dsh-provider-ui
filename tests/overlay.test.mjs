@@ -120,6 +120,55 @@ test('Popover ignores clicks when trigger is inside [inert]', async () => {
   });
 });
 
+test('Popover and Modal expose accessible names for ReactNode titles via aria-labelledby', async () => {
+  await withDom(async ({ container, root, document }) => {
+    document.body.setAttribute('data-dpui-motion', 'reduced');
+    await act(async () =>
+      root.render(
+        React.createElement(
+          React.Fragment,
+          null,
+          React.createElement(
+            Popover,
+            {
+              trigger: React.createElement('button', { type: 'button' }, 'Open'),
+              title: React.createElement('span', null, 'Rich ', React.createElement('b', null, 'title')),
+            },
+            'Popover body',
+          ),
+          React.createElement(
+            Modal,
+            {
+              open: true,
+              title: React.createElement('span', null, 'Rich ', React.createElement('b', null, 'modal')),
+            },
+            'Modal body',
+          ),
+        ),
+      ),
+    );
+
+    await act(async () => container.querySelector('button').click());
+    const popover = container.querySelector('.dp2-popover');
+    assert.ok(popover);
+    assert.equal(popover.getAttribute('aria-label'), null);
+    const popoverTitle = popover.querySelector('.dp2-overlay-title');
+    assert.ok(popoverTitle?.id);
+    assert.equal(popover.getAttribute('aria-labelledby'), popoverTitle.id);
+    assert.equal(document.getElementById(popoverTitle.id), popoverTitle);
+    assert.equal(popoverTitle.textContent, 'Rich title');
+
+    const modal = container.querySelector('.dp2-modal');
+    assert.ok(modal);
+    assert.equal(modal.getAttribute('aria-label'), null);
+    const modalTitle = modal.querySelector('.dp2-overlay-title');
+    assert.ok(modalTitle?.id);
+    assert.equal(modal.getAttribute('aria-labelledby'), modalTitle.id);
+    assert.equal(document.getElementById(modalTitle.id), modalTitle);
+    assert.equal(modalTitle.textContent, 'Rich modal');
+  });
+});
+
 test('Nested Modals close top-only on Escape and clean shared stack on unmount', async () => {
   await withDom(async ({ root, document, win }) => {
     document.body.setAttribute('data-dpui-motion', 'reduced');

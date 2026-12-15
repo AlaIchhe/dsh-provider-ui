@@ -337,6 +337,10 @@ async function run() {
       const popover = document.querySelector('body > [data-document-portal] [data-dpui="v2"] .dp2-popover');
       const tr = trigger.getBoundingClientRect();
       const pr = popover.getBoundingClientRect();
+      const bar = trigger.querySelector('.dp2-quota-mini-bar');
+      const fill = trigger.querySelector('.dp2-quota-mini-fill');
+      const br = bar?.getBoundingClientRect();
+      const fr = fill?.getBoundingClientRect();
       return {
         text: popover.textContent?.trim(),
         registrySize: window.overlayRegistrySize(),
@@ -348,12 +352,21 @@ async function run() {
           pr.top >= 0 &&
           pr.right <= window.innerWidth + 1 &&
           pr.bottom <= window.innerHeight + 1,
+        inlineBar: br && fr
+          ? { width: br.width, height: br.height, fillRatio: fr.width / br.width }
+          : null,
       };
     });
     assert.ok(popoverReport.text?.includes('Actual popover content'));
     assert.deepEqual(popoverReport.registrySize, { modals: 0, popovers: 1 });
     assert.equal(popoverReport.sideAbove, true);
     assert.equal(popoverReport.inViewport, true);
+    assert.ok(popoverReport.inlineBar, 'ComposerQuotaPill must render an inline quota bar for a known percent');
+    assert.ok(popoverReport.inlineBar.width > 10 && popoverReport.inlineBar.height > 2, 'Inline quota bar must have visible dimensions');
+    assert.ok(
+      Math.abs(popoverReport.inlineBar.fillRatio - 0.62) < 0.03,
+      `Inline quota bar fill must reflect percent 62%, got ratio ${popoverReport.inlineBar.fillRatio}`,
+    );
     assert.ok(popoverReport.rightEdgeDiff < 2.5, `Zoomed popover right edge drifted by ${popoverReport.rightEdgeDiff}px`);
     assert.ok(popoverReport.gapPx >= 6 && popoverReport.gapPx <= 16, `Zoomed popover gap unexpected: ${popoverReport.gapPx}px`);
 

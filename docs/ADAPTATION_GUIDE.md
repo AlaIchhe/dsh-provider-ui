@@ -322,6 +322,10 @@ function MyQuotaSlot({ sessionId }: DshComposerSlotProps) {
       label={`${remainingPercent}%`}
       title="今日额度"
       percent={remainingPercent}
+      miniBars={[
+        { percent: remainingPercent, label: '日配额' },
+        { percent: 82, label: '5h 窗口' },
+      ]}
       stale={stale}
       onRefresh={() => {
         /* 触发刷新额度 */
@@ -365,6 +369,8 @@ export function apply(ctx: DshClientContext) {
   );
 }
 ```
+
+> **胶囊内进度条**：未传 `miniBars` 时，只要 `percent` 为有效数值，`ComposerQuotaPill` 会在胶囊按钮内部自动渲染一条与 `tone` 同色的进度条；传入 `miniBars`（最多 5 条）可展示多条额度窗口进度条，传 `[]` 可仅保留圆点与文字。
 
 #### 额度色调与状态契约（`resolveQuotaTone`）
 

@@ -127,3 +127,63 @@ test('QuotaProgressBar, SegmentedQuotaBar, and ComposerQuotaPill render accurate
     assert.equal(refreshed, 1);
   });
 });
+
+test('ComposerQuotaPill renders inline quota bars from percent and miniBars', async () => {
+  await withDom(async ({ container, root }) => {
+    document.body.setAttribute('data-dpui-motion', 'reduced');
+
+    await act(async () =>
+      root.render(
+        React.createElement(ComposerQuotaPill, {
+          label: 'Gemini · 68%',
+          title: 'Quota',
+          percent: 68,
+          tone: 'ok',
+        }),
+      ),
+    );
+
+    let bars = container.querySelectorAll('.dp2-quota-pill .dp2-quota-mini-bar');
+    assert.equal(bars.length, 1);
+    assert.equal(bars[0].getAttribute('data-tone'), 'ok');
+    assert.equal(bars[0].querySelector('.dp2-quota-mini-fill').style.width, '68%');
+
+    await act(async () =>
+      root.render(
+        React.createElement(ComposerQuotaPill, {
+          label: 'Gemini · 10%',
+          title: 'Quota',
+          percent: 10,
+          miniBars: [
+            { percent: 80, label: '5h' },
+            { percent: 10, label: 'weekly' },
+            { percent: null, label: 'unknown', disabled: true },
+          ],
+        }),
+      ),
+    );
+
+    bars = container.querySelectorAll('.dp2-quota-pill .dp2-quota-mini-bar');
+    assert.equal(bars.length, 3);
+    assert.deepEqual(
+      Array.from(bars).map((bar) => bar.getAttribute('data-tone')),
+      ['ok', 'error', 'idle'],
+    );
+    assert.deepEqual(
+      Array.from(bars).map((bar) => bar.querySelector('.dp2-quota-mini-fill').style.width),
+      ['80%', '10%', '0%'],
+    );
+
+    await act(async () =>
+      root.render(
+        React.createElement(ComposerQuotaPill, {
+          label: 'Gemini · 68%',
+          title: 'Quota',
+          percent: 68,
+          miniBars: [],
+        }),
+      ),
+    );
+    assert.equal(container.querySelectorAll('.dp2-quota-pill .dp2-quota-mini-bar').length, 0);
+  });
+});

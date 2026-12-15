@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useId,
   useRef,
   useState,
 } from 'react';
@@ -223,12 +222,18 @@ export function Select({ className, ref, ...rest }: SelectProps) {
   );
 }
 
-export interface FieldProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface FieldProps extends React.HTMLAttributes<HTMLElement> {
   readonly label?: React.ReactNode;
   readonly description?: React.ReactNode;
   readonly error?: React.ReactNode;
   readonly htmlFor?: string;
   readonly required?: boolean;
+  /**
+   * Wrapper element. Defaults to `<label>` when `htmlFor` is omitted so the
+   * label is natively associated with its control; pass `'div'` for multiple
+   * controls or custom layouts.
+   */
+  readonly as?: 'label' | 'div';
 }
 
 export function Field({
@@ -237,24 +242,46 @@ export function Field({
   error,
   htmlFor,
   required,
+  as,
   children,
   className,
   ...rest
 }: FieldProps) {
-  const generated = useId();
-  const id = htmlFor ?? `${generated}-field`;
+  const useDiv = as === 'div' || htmlFor !== undefined;
+  const labelContent =
+    label !== undefined ? (
+      <>
+        {label}
+        {required ? <span className="dp2-field-required" aria-hidden="true">*</span> : null}
+      </>
+    ) : null;
+
+  if (useDiv) {
+    return (
+      <div {...rest} className={join('dp2-field', className)} data-invalid={error !== undefined ? 'true' : undefined}>
+        {labelContent !== null ? (
+          htmlFor !== undefined ? (
+            <label className="dp2-field-label" htmlFor={htmlFor}>{labelContent}</label>
+          ) : (
+            <span className="dp2-field-label">{labelContent}</span>
+          )
+        ) : null}
+        {description !== undefined ? <div className="dp2-field-description">{description}</div> : null}
+        <div className="dp2-field-control" data-field-id={htmlFor}>{children}</div>
+        {error !== undefined ? <div className="dp2-field-error" role="alert">{error}</div> : null}
+      </div>
+    );
+  }
+
   return (
-    <div {...rest} className={join('dp2-field', className)} data-invalid={error !== undefined ? 'true' : undefined}>
-      {label !== undefined ? (
-        <label className="dp2-field-label" htmlFor={id}>
-          {label}
-          {required ? <span className="dp2-field-required" aria-hidden="true">*</span> : null}
-        </label>
+    <label {...rest} className={join('dp2-field', className)} data-invalid={error !== undefined ? 'true' : undefined}>
+      {labelContent !== null ? (
+        <span className="dp2-field-label">{labelContent}</span>
       ) : null}
-      {description !== undefined ? <div className="dp2-field-description">{description}</div> : null}
-      <div className="dp2-field-control" data-field-id={id}>{children}</div>
-      {error !== undefined ? <div className="dp2-field-error" role="alert">{error}</div> : null}
-    </div>
+      {description !== undefined ? <span className="dp2-field-description">{description}</span> : null}
+      {children}
+      {error !== undefined ? <span className="dp2-field-error" role="alert">{error}</span> : null}
+    </label>
   );
 }
 

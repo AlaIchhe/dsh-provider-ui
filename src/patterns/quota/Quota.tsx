@@ -189,6 +189,15 @@ export function SegmentedQuotaBar({
   );
 }
 
+export interface ComposerQuotaMiniBar {
+  /** Remaining percentage in [0, 100]; omit or pass null for unknown state. */
+  readonly percent?: number | null;
+  readonly tone?: Tone;
+  readonly disabled?: boolean;
+  /** Optional descriptive label for the bar (bars are decorative inside the pill button). */
+  readonly label?: string;
+}
+
 export interface ComposerQuotaPillProps {
   /** Concise label shown inside the composer pill button. */
   readonly label: React.ReactNode;
@@ -196,6 +205,11 @@ export interface ComposerQuotaPillProps {
   readonly title: React.ReactNode;
   /** Remaining percentage (0..100); omit or pass null for unknown state. */
   readonly percent?: number | null;
+  /**
+   * Optional compact progress bars rendered inside the pill trigger (up to 5).
+   * Omit to derive a single inline bar from `percent`; pass `[]` to hide inline bars.
+   */
+  readonly miniBars?: readonly ComposerQuotaMiniBar[];
   readonly tone?: Tone;
   readonly stale?: boolean;
   readonly unavailable?: boolean;
@@ -225,6 +239,7 @@ export function ComposerQuotaPill({
   label,
   title,
   percent,
+  miniBars,
   tone,
   stale = false,
   unavailable = false,
@@ -244,8 +259,17 @@ export function ComposerQuotaPill({
   children,
 }: ComposerQuotaPillProps) {
   const { messages } = useUi();
-  const known = !unavailable && percent !== null && percent !== undefined && Number.isFinite(percent);
-  const resolvedTone = tone ?? resolveQuotaTone(known ? percent : null, { stale, disabled });
+  const knownPercent =
+    !unavailable && percent !== null && percent !== undefined && Number.isFinite(percent)
+      ? clampPercent(percent)
+      : undefined;
+  const resolvedTone = tone ?? resolveQuotaTone(knownPercent ?? null, { stale, disabled });
+  const pillBars: readonly ComposerQuotaMiniBar[] =
+    miniBars !== undefined
+      ? miniBars.slice(0, 5)
+      : knownPercent !== undefined
+        ? [{ percent: knownPercent, tone: resolvedTone }]
+        : [];
 
   const pillTrigger = (
     <button
@@ -259,6 +283,37 @@ export function ComposerQuotaPill({
     >
       <StatusDot tone={resolvedTone} />
       <span className="dp2-quota-pill-label">{label}</span>
+      {pillBars.length > 0 ? (
+        <span
+          className="dp2-quota-pill-bars"
+          data-count={pillBars.length}
+          data-sparse={pillBars.length <= 2 ? 'true' : undefined}
+          aria-hidden="true"
+        >
+          {pillBars.map((bar, idx) => {
+            const barPercent =
+              bar.percent !== null &&
+              bar.percent !== undefined &&
+              Number.isFinite(bar.percent)
+                ? clampPercent(bar.percent)
+                : null;
+            const barTone = bar.tone ?? resolveQuotaTone(barPercent, { disabled: bar.disabled });
+            return (
+              <span
+                key={`${bar.label ?? 'bar'}-${idx}`}
+                className="dp2-quota-mini-bar"
+                data-tone={barTone}
+                data-disabled={bar.disabled ? 'true' : undefined}
+              >
+                <span
+                  className="dp2-quota-mini-fill"
+                  style={{ width: barPercent === null ? '0%' : `${barPercent}%` }}
+                />
+              </span>
+            );
+          })}
+        </span>
+      ) : null}
       {stale ? <span className="dp2-quota-pill-flag">{messages.stale}</span> : null}
     </button>
   );

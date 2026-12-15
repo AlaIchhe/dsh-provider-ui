@@ -130,6 +130,8 @@ export function Popover({
   const { present, visible } = useAnimatedPresence(open, panelRef);
   const instanceId = useId();
   const id = `dp2-popover-${instanceId}`;
+  const titleId = `${id}-title`;
+  const hasStringTitle = typeof title === 'string' && title.trim().length > 0;
   const releaseRef = useRef<(() => void) | null>(null);
 
   const setOpen = useCallback(
@@ -243,12 +245,13 @@ export function Popover({
       data-open={visible ? 'true' : 'false'}
       data-placement={position?.side ?? side}
       role="dialog"
-      aria-label={typeof title === 'string' ? title : undefined}
+      aria-label={hasStringTitle ? (title as string) : undefined}
+      aria-labelledby={hasStringTitle ? undefined : titleId}
       style={overlayStyle(position, visible)}
       tabIndex={-1}
     >
       <div className="dp2-overlay-head">
-        <strong className="dp2-overlay-title">{title}</strong>
+        <strong id={titleId} className="dp2-overlay-title">{title}</strong>
         <button
           type="button"
           className="dp2-overlay-close"
@@ -352,6 +355,8 @@ export function Modal({
   const { present, visible } = useAnimatedPresence(open, panelRef);
   const instanceId = useId();
   const id = `dp2-modal-${instanceId}`;
+  const titleId = `${id}-title`;
+  const hasStringTitle = typeof title === 'string' && title.trim().length > 0;
   const releaseRef = useRef<(() => void) | null>(null);
 
   const requestClose = useCallback(() => {
@@ -434,11 +439,12 @@ export function Modal({
         data-size={size}
         role="dialog"
         aria-modal="true"
-        aria-label={typeof title === 'string' ? title : undefined}
+        aria-label={hasStringTitle ? (title as string) : undefined}
+        aria-labelledby={hasStringTitle ? undefined : titleId}
         tabIndex={-1}
       >
         <div className="dp2-overlay-head">
-          <strong className="dp2-overlay-title">{title}</strong>
+          <strong id={titleId} className="dp2-overlay-title">{title}</strong>
           <button
             type="button"
             className="dp2-overlay-close"
