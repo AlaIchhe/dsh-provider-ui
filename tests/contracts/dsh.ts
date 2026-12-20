@@ -1,4 +1,4 @@
-// Compile against the pinned client packages. Only the portable projection ships.
+// Compile against DSH ^0.3.0-rc.1 client packages. Only the portable projection ships.
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client';
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client';
 import type {} from '@deepseek-ai/dsh-client-ui-responsive/client';

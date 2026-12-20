@@ -6,7 +6,7 @@ Built directly on DSH's official `--dsw-alias-*` theme tokens with **zero runtim
 
 ## Compatibility
 
-- **DSH**: `engines.dsh` is declared as `^0.3.0-rc.1` (accepts `0.3.0-rc.1`, `0.3.0`, and later `0.3.x` releases; rejects `0.4.0+`). Contract types and runtime smoke tests are verified against the pinned DSH `0.3.0-rc.1` client packages (`@deepseek-ai/dsh-client-ui-*`).
+- **DSH**: `engines.dsh` is declared as `^0.3.0-rc.1` (accepts `0.3.0-rc.1`, `0.3.0`, and later `0.3.x` releases; rejects `0.4.0+`). Contract types and runtime smoke tests use `^0.3.0-rc.1` devDependencies (currently locked to `0.3.0-rc.4` in `package-lock.json`).
 - **Node**: `>=24.22.3`
 - **React**: peer dependency `^19.3.1`
 
@@ -214,7 +214,7 @@ tokens/generated (0) -> core (1) -> context (2) -> primitives (3) -> patterns (4
 ```bash
 npm run build             # Generate tokens & layered CSS + compile TypeScript
 npm run check:invariants  # Enforce layer boundaries, DSH token whitelist, and CSS AST rules
-npm run check:contracts   # Type-check adapter contracts against pinned DSH 0.3.0-rc.1 client packages
+npm run check:contracts   # Type-check adapter contracts against DSH ^0.3.0-rc.1 client packages
 npm run test:host         # Run real DSH Cordis + SlotRegistry + uiRenderer runtime integration tests
 npm run check:package     # Pack tarball, install into an isolated consumer, verify all exports & styles.css
 npm run check             # Full build + invariants + contracts + unit + host runtime + package smoke test
