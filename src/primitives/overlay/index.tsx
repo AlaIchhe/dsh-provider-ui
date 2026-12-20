@@ -101,6 +101,8 @@ export interface PopoverProps {
   readonly defaultOpen?: boolean;
   readonly onOpenChange?: (open: boolean) => void;
   readonly closeLabel?: string;
+  readonly titleActions?: ReactNode;
+  readonly hideClose?: boolean;
   readonly className?: string;
   readonly side?: OverlaySide;
   readonly align?: OverlayAlign;
@@ -114,6 +116,8 @@ export function Popover({
   defaultOpen = false,
   onOpenChange,
   closeLabel,
+  titleActions,
+  hideClose = false,
   className,
   side = 'above',
   align = 'end',
@@ -252,17 +256,22 @@ export function Popover({
     >
       <div className="dp2-overlay-head">
         <strong id={titleId} className="dp2-overlay-title">{title}</strong>
-        <button
-          type="button"
-          className="dp2-overlay-close"
-          aria-label={resolvedCloseLabel}
-          onClick={() => {
-            setOpen(false);
-            queueMicrotask(() => openerRef.current?.focus());
-          }}
-        >
-          {resolvedCloseLabel}
-        </button>
+        {titleActions != null ? (
+          <div className="dp2-overlay-actions">{titleActions}</div>
+        ) : null}
+        {!hideClose ? (
+          <button
+            type="button"
+            className="dp2-overlay-close"
+            aria-label={resolvedCloseLabel}
+            onClick={() => {
+              setOpen(false);
+              queueMicrotask(() => openerRef.current?.focus());
+            }}
+          >
+            {resolvedCloseLabel}
+          </button>
+        ) : null}
       </div>
       <div className="dp2-overlay-body">{children}</div>
     </div>
@@ -335,6 +344,8 @@ export interface ModalProps {
   readonly footer?: ReactNode;
   readonly size?: ModalSize;
   readonly closeLabel?: string;
+  readonly titleActions?: ReactNode;
+  readonly hideClose?: boolean;
   readonly className?: string;
 }
 
@@ -346,6 +357,8 @@ export function Modal({
   footer,
   size = 'md',
   closeLabel,
+  titleActions,
+  hideClose = false,
   className,
 }: ModalProps) {
   const ui = useUi();
@@ -445,14 +458,19 @@ export function Modal({
       >
         <div className="dp2-overlay-head">
           <strong id={titleId} className="dp2-overlay-title">{title}</strong>
-          <button
-            type="button"
-            className="dp2-overlay-close"
-            aria-label={resolvedCloseLabel}
-            onClick={requestClose}
-          >
-            {resolvedCloseLabel}
-          </button>
+          {titleActions != null ? (
+            <div className="dp2-overlay-actions">{titleActions}</div>
+          ) : null}
+          {!hideClose ? (
+            <button
+              type="button"
+              className="dp2-overlay-close"
+              aria-label={resolvedCloseLabel}
+              onClick={requestClose}
+            >
+              {resolvedCloseLabel}
+            </button>
+          ) : null}
         </div>
         <div className="dp2-overlay-body">{children}</div>
         {footer !== undefined ? <div className="dp2-overlay-foot">{footer}</div> : null}

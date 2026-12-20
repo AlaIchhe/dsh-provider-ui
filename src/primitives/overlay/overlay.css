@@ -108,6 +108,14 @@
   font-weight: 600;
 }
 
+.dp2-overlay-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .dp2-overlay-body {
   padding: 14px;
   overflow: auto;

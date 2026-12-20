@@ -461,6 +461,41 @@ function CustomSlotPanel(props: DshStandardSlotProps) {
 
 ---
 
+### 2.7 浮层头部扩展点（`titleActions` / `hideClose`）
+
+`Popover` 与 `Modal` 的头部（`.dp2-overlay-head`）在标题右侧提供可选操作槽，并允许隐藏内置关闭按钮，用于「标题 + 行内操作」型的紧凑浮层（额度面板、模型详情等）：
+
+| Prop | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `titleActions` | `ReactNode` | `undefined` | 渲染在标题右侧、关闭按钮左侧的操作区（刷新、跳转、开关等）。未传时不渲染容器节点。 |
+| `hideClose` | `boolean` | `false` | 隐藏内置「关闭」按钮。`Escape`、点击遮罩 / 面板外部、以及再次点击 `Popover` 触发器等关闭路径**不受影响**。 |
+
+```tsx
+import { Button, Popover, QuotaProgressBar } from 'dsh-provider-ui';
+
+<Popover
+  trigger={<button type="button">62%</button>}
+  title="今日额度"
+  hideClose
+  titleActions={
+    <Button size="sm" variant="ghost" onClick={refresh}>
+      刷新
+    </Button>
+  }
+>
+  <QuotaProgressBar label="日配额剩余" percent={62} />
+</Popover>
+```
+
+要点：
+
+1. **可访问名称不受影响**：`titleActions` 渲染在 `.dp2-overlay-title` 节点之外，`role="dialog"` 的可访问名仍然只是标题本身（字符串标题走 `aria-label`，富文本标题走 `aria-labelledby`），不会被操作按钮的文案污染。
+2. **`hideClose` 不削弱退出路径**：`Popover` 仍响应 `Escape` 与面板外 `pointerdown`；`Modal` 仍响应 `Escape`（仅栈顶）与遮罩点击。隐藏关闭按钮后，`Modal` 的初始焦点与 `Tab` 焦点循环会自动落到第一个 `titleActions` 控件。
+3. **头部操作不要塞进 `children` 首行**：放进 `titleActions` 才能与标题共用 `.dp2-overlay-head` 的对齐与分割线，避免重复边框。
+4. **样式覆盖点**：操作区容器为 `.dp2-overlay-actions`（`display: flex; gap: 8px; flex: none; margin-left: auto`），主题插件可按第三节 Tier 3 直接以未分层规则覆写。
+
+---
+
 ## 三、主题 / 外观类插件适配指南
 
 `dsh-provider-ui` 的样式系统专为**零耦合、零摩擦覆盖**设计：主题插件无需依赖 `dsh-provider-ui`，也无需书写 `!important` 或探测加载顺序，即可在 3 个层级上完整接管外观。
@@ -596,7 +631,7 @@ body[data-ds-dark-theme] {
 | 设置页 | `.dp2-settings-page` / `.dp2-settings-group` / `.dp2-settings-row` / `.dp2-dirty-bar` | `[data-variant="section"\|"embedded"\|"card"]`、`[data-sub="true"]`、`[data-layout="inline"\|"block"]` |
 | 模型列表 | `.dp2-model-list` / `.dp2-model-row` | `[data-enabled="true"\|"false"]` |
 | 额度组件 | `.dp2-quota-pill` / `.dp2-quota-bar` / `.dp2-quota-seg` | `[data-tone]`、`[data-stale="true"]`、`[data-known="true"\|"false"]` |
-| 浮层 | `.dp2-popover` / `.dp2-popover-item` / `.dp2-modal-scrim` / `.dp2-modal` | `role="dialog"`、`[data-open="true"\|"false"]`、`[data-size="sm"\|"md"\|"lg"]` |
+| 浮层 | `.dp2-popover` / `.dp2-popover-item` / `.dp2-modal-scrim` / `.dp2-modal` / `.dp2-overlay-head` / `.dp2-overlay-title` / `.dp2-overlay-actions` / `.dp2-overlay-close` | `role="dialog"`、`[data-open="true"\|"false"]`、`[data-size="sm"\|"md"\|"lg"]` |
 
 ---
 
