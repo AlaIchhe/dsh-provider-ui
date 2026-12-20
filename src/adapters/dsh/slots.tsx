@@ -8,7 +8,7 @@ import type {
   DshPluginConfigViewProps, DshPluginDetailSectionSlotProps, DshProviderSettingsSlotName,
   DshQuotaNoticeSlotProps, DshSettingsPageProps, DshSettingsSectionProps,
   DshSlotName, DshSlotRegistrationOptions, DshSlotRegistry, DshStandardSlotProps,
-  DshTurnTailSlotProps, DshUiBridgeOptions, KeyedSlotMeta, ListSlotMeta,
+  DshTurnLocation, DshTurnTailChatData, DshTurnTailSlotProps, DshUiBridgeOptions, KeyedSlotMeta, ListSlotMeta,
   ModelMenuOptionSlotMeta, ModelMenuPaneSlotMeta, ModelsFooterSlotMeta,
   ModelsProviderCardSlotMeta, PluginDetailSectionSlotMeta, ProviderSettingsMeta,
   QuotaNoticeSlotMeta, SessionKeyedSlotMeta, SessionListSlotMeta, TurnTailSlotMeta,
@@ -24,6 +24,7 @@ export const MODELS_FOOTER_SLOT = 'settings.models.footer' as const;
 export const COMPOSER_QUOTA_SLOT = 'conversation.input.right' as const;
 export const COMPOSER_DOCK_SLOT = 'conversation.composer.dock' as const;
 export const TURN_TAIL_SLOT = 'conversation.chat.turnTail' as const;
+export const TURN_TAIL_DATA_KEY = 'turn-tail' as const;
 export const ASSISTANT_ACTIONS_SLOT = 'conversation.chat.assistant-actions' as const;
 export const MODEL_MENU_OPTIONS_SLOT = 'conversation.input.model.options' as const;
 export const MODEL_MENU_PANE_SLOT = 'conversation.input.model.pane' as const;
@@ -186,6 +187,18 @@ export function registerComposerDockSlot<P extends DshComposerDockSlotProps>(
   ctx: DshClientContext<'conversation.composer.dock'>, meta: ComposerDockSlotMeta, Component: React.ComponentType<P>,
 ): Disposer {
   return registerSessionListSlot(ctx, COMPOSER_DOCK_SLOT, meta, Component, false);
+}
+
+/**
+ * Read DSH's built-in `'turn-tail'` Turn-data entry (including optional `tokenUsage`
+ * and `routes`) without requiring consumers to augment `ConversationTurnDataMap`.
+ * Returns `undefined` when unavailable or not yet populated.
+ */
+export function readTurnTailData(turn: DshTurnLocation): DshTurnTailChatData | undefined {
+  const get = turn?.data?.get as ((key: string) => unknown) | undefined;
+  if (typeof get !== 'function') return undefined;
+  const value = get.call(turn.data, TURN_TAIL_DATA_KEY);
+  return value && typeof value === 'object' ? (value as DshTurnTailChatData) : undefined;
 }
 
 /** Register a session-scoped contribution before a completed Turn's action row. Return null when empty. */

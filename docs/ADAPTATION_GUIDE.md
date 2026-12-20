@@ -391,16 +391,26 @@ export function apply(ctx: DshClientContext) {
 #### 纯展示每轮用量行（`TurnUsageLine`）
 
 ```tsx
-import { TurnUsageLine, registerTurnTailSlot, type DshClientContext, type DshTurnTailSlotProps } from 'dsh-provider-ui';
+import {
+  TurnUsageLine,
+  readTurnTailData,
+  registerTurnTailSlot,
+  type DshClientContext,
+  type DshTurnTailSlotProps,
+} from 'dsh-provider-ui';
 
 function MyTurnUsage({ turn, seq }: DshTurnTailSlotProps) {
+  // 零 DSH 包依赖时可用 readTurnTailData(turn) 安全读取内置 'turn-tail'（tokenUsage / routes 可能为空）；
+  // 若已 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'，也可直接用真实 TurnLocation 调用 turn.data.get('turn-tail')。
+  const tail = readTurnTailData(turn);
+  const total = tail?.tokenUsage?.totalTokens;
   return (
     <TurnUsageLine
       approximate
       approximateLabel="估算值"
       items={[
         { id: 'turn', label: '轮次', value: `#${turn.turn}` },
-        { id: 'tokens', label: '用量', value: `${seq}`, tone: 'ok' },
+        { id: 'tokens', label: '用量', value: total ?? `${seq}`, tone: 'ok' },
       ]}
       onRefresh={() => {
         /* 刷新统计 */

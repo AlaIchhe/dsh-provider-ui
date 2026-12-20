@@ -15,7 +15,9 @@ import {
   QUOTA_NOTICE_SLOT,
   SETTINGS_SECTION_ICON_SLOT,
   SETTINGS_SECTION_SLOT,
+  TURN_TAIL_DATA_KEY,
   TURN_TAIL_SLOT,
+  readTurnTailData,
   registerAssistantActionSlot,
   registerComposerDockSlot,
   registerComposerQuotaSlot,
@@ -486,4 +488,39 @@ test('all new DSH 0.3 list, keyed, and chain slot helpers bridge UiProvider and 
       assert.ok(host.events.includes(`inject:end:${c.slot}`), c.slot);
     }
   });
+});
+
+test('readTurnTailData reads built-in turn-tail data safely without ConversationTurnDataMap augmentation', () => {
+  const sample = {
+    turn: 3,
+    seq: 42,
+    time: 123456,
+    closing: null,
+    branchUnavailable: false,
+    tokenUsage: {
+      uncachedInputTokens: 100,
+      outputTokens: 25,
+      totalTokens: 125,
+      routes: [{ provider: 'demo', model: 'm1' }],
+    },
+  };
+  const seenKeys = [];
+  const turn = {
+    turn: 3,
+    start: undefined,
+    end: undefined,
+    status: 'closed',
+    steps: [],
+    data: {
+      get: (key) => {
+        seenKeys.push(key);
+        return key === TURN_TAIL_DATA_KEY ? sample : undefined;
+      },
+      source: () => ({ getSnapshot: () => undefined, subscribe: () => () => {} }),
+    },
+  };
+  assert.deepEqual(readTurnTailData(turn), sample);
+  assert.deepEqual(seenKeys, ['turn-tail']);
+  assert.equal(readTurnTailData({ ...turn, data: { get: () => undefined, source: turn.data.source } }), undefined);
+  assert.equal(readTurnTailData({ ...turn, data: undefined }), undefined);
 });

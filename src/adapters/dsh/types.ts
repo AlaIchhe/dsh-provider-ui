@@ -135,6 +135,44 @@ export interface DshTurnLocation {
   readonly steps: readonly DshStepLocation[];
   readonly data: DshLocationDataStore;
 }
+/** Portable projection of one provider/model route inside `turn-tail` token accounting. */
+export interface DshTurnTokenUsageRoute {
+  readonly provider: string;
+  readonly model: string;
+}
+/** Portable projection of `TurnTokenUsage` reported on DSH's `turn-tail` turn-data key. */
+export interface DshTurnTokenUsage {
+  readonly uncachedInputTokens: number;
+  readonly outputTokens: number;
+  readonly totalTokens: number;
+  readonly cacheReadTokens?: number;
+  readonly cacheWriteTokens?: number;
+  readonly reasoningTokens?: number;
+  readonly routes?: readonly DshTurnTokenUsageRoute[];
+}
+/** Minimal portable projection of the closing finalized assistant payload on `turn-tail`. */
+export interface DshTurnTailClosing {
+  readonly status: 'running' | 'settled' | 'interrupted';
+  readonly turn: number;
+  readonly step: number;
+  readonly time: number;
+  readonly finalNode: {
+    readonly seq: number;
+    readonly messageId?: string;
+    readonly time: number;
+    readonly turn: number;
+    readonly step: number;
+  };
+}
+/** Portable projection of DSH's built-in `'turn-tail'` Turn-data entry. */
+export interface DshTurnTailChatData {
+  readonly turn: number;
+  readonly seq: number;
+  readonly time: number;
+  readonly closing: DshTurnTailClosing | null;
+  readonly branchUnavailable: boolean;
+  readonly tokenUsage?: DshTurnTokenUsage;
+}
 export interface DshTurnTailSlotProps extends DshSessionStandardSlotProps {
   readonly turn: DshTurnLocation;
   readonly seq: number;
