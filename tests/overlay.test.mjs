@@ -154,6 +154,7 @@ test('Popover and Modal expose accessible names for ReactNode titles via aria-la
     assert.equal(popover.getAttribute('aria-label'), null);
     const popoverTitle = popover.querySelector('.dp2-overlay-title');
     assert.ok(popoverTitle?.id);
+    assert.equal(popoverTitle.getAttribute('title'), null);
     assert.equal(popover.getAttribute('aria-labelledby'), popoverTitle.id);
     assert.equal(document.getElementById(popoverTitle.id), popoverTitle);
     assert.equal(popoverTitle.textContent, 'Rich title');
@@ -235,6 +236,7 @@ test('Popover supports showClose={false} and headerAction while keeping Escape d
     await act(async () => trigger.click());
     const popover = container.querySelector('.dp2-popover');
     assert.ok(popover);
+    assert.equal(popover.querySelector('.dp2-overlay-title')?.getAttribute('title'), 'Header test');
     assert.equal(popover.querySelector('.dp2-overlay-close'), null);
     const hdrBtn = popover.querySelector('.dp2-overlay-actions #hdr-action');
     assert.ok(hdrBtn);

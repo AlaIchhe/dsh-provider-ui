@@ -257,7 +257,13 @@ export function Popover({
       tabIndex={-1}
     >
       <div className="dp2-overlay-head">
-        <strong id={titleId} className="dp2-overlay-title">{title}</strong>
+        <strong
+          id={titleId}
+          className="dp2-overlay-title"
+          title={hasStringTitle ? (title as string) : undefined}
+        >
+          {title}
+        </strong>
         {headerAction !== undefined || showClose ? (
           <div className="dp2-overlay-actions">
             {headerAction}

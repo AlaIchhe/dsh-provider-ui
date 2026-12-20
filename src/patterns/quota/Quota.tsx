@@ -330,7 +330,7 @@ export function ComposerQuotaPill({
   const refreshButton = onRefresh ? (
     <Button
       size="sm"
-      variant={refreshPlacement === 'header' ? 'ghost' : 'subtle'}
+      variant={refreshPlacement === 'header' && showClose ? 'ghost' : 'subtle'}
       loading={refreshing}
       onClick={onRefresh}
     >

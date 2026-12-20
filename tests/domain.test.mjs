@@ -214,8 +214,23 @@ test('ComposerQuotaPill forwards showClose, headerAction, and refreshPlacement',
     assert.ok(container.querySelector('.dp2-overlay-actions .extra-action'));
     const headerRefresh = container.querySelector('.dp2-overlay-actions button');
     assert.ok(headerRefresh);
+    assert.equal(headerRefresh.getAttribute('data-variant'), 'subtle');
     await act(async () => headerRefresh.click());
     assert.equal(refreshed, 1);
+
+    await act(async () =>
+      root.render(
+        React.createElement(ComposerQuotaPill, {
+          label: 'Quota',
+          title: 'Usage',
+          percent: 50,
+          showClose: true,
+          refreshPlacement: 'header',
+          onRefresh: () => { refreshed += 1; },
+        }, 'Details'),
+      ),
+    );
+    assert.equal(container.querySelector('.dp2-overlay-actions .dp2-button')?.getAttribute('data-variant'), 'ghost');
 
     await act(async () =>
       root.render(

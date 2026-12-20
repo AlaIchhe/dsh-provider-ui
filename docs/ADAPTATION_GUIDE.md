@@ -372,7 +372,7 @@ export function apply(ctx: DshClientContext) {
 
 > **胶囊内进度条**：未传 `miniBars` 时，只要 `percent` 为有效数值，`ComposerQuotaPill` 会在胶囊按钮内部自动渲染一条与 `tone` 同色的进度条；传入 `miniBars`（最多 5 条）可展示多条额度窗口进度条，传 `[]` 可仅保留圆点与文字。
 
-> **浮层头部自定义**：`Popover` 与 `ComposerQuotaPill` 现均支持 `showClose?: boolean`（默认 `true`，隐藏后仍保留 `Escape` 与点击外部关闭）及 `headerAction?: ReactNode`；`ComposerQuotaPill` 额外支持 `refreshPlacement?: 'footer' | 'header' | 'none'`（默认 `'footer'`），无需再注入 `<style>` 隐藏 `.dp2-overlay-close`。
+> **浮层头部自定义**：`Popover` 与 `ComposerQuotaPill` 现均支持 `showClose?: boolean`（默认 `true`，隐藏后仍保留 `Escape` 与点击外部关闭）及 `headerAction?: ReactNode`；`ComposerQuotaPill` 额外支持 `refreshPlacement?: 'footer' | 'header' | 'none'`（默认 `'footer'`），无需再注入 `<style>` 隐藏 `.dp2-overlay-close`。推荐使用简洁组合 `showClose={false} refreshPlacement="header"`（此时刷新按钮自动采用 `subtle` 样式，长标题自动单行省略并保留悬停全称）。
 
 #### 扩展插槽速查表（DSH 0.3.x）
 
