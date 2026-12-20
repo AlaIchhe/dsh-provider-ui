@@ -354,6 +354,10 @@ export interface ModalProps {
   readonly footer?: ReactNode;
   readonly size?: ModalSize;
   readonly closeLabel?: string;
+  /** Whether to render the header close button. Escape and scrim click still close the modal. */
+  readonly showClose?: boolean;
+  /** Optional control rendered on the right side of the header, before the close button. */
+  readonly headerAction?: ReactNode;
   readonly className?: string;
 }
 
@@ -365,6 +369,8 @@ export function Modal({
   footer,
   size = 'md',
   closeLabel,
+  showClose = true,
+  headerAction,
   className,
 }: ModalProps) {
   const ui = useUi();
@@ -464,14 +470,21 @@ export function Modal({
       >
         <div className="dp2-overlay-head">
           <strong id={titleId} className="dp2-overlay-title">{title}</strong>
-          <button
-            type="button"
-            className="dp2-overlay-close"
-            aria-label={resolvedCloseLabel}
-            onClick={requestClose}
-          >
-            {resolvedCloseLabel}
-          </button>
+          {headerAction !== undefined || showClose ? (
+            <div className="dp2-overlay-actions">
+              {headerAction}
+              {showClose ? (
+                <button
+                  type="button"
+                  className="dp2-overlay-close"
+                  aria-label={resolvedCloseLabel}
+                  onClick={requestClose}
+                >
+                  {resolvedCloseLabel}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
         <div className="dp2-overlay-body">{children}</div>
         {footer !== undefined ? <div className="dp2-overlay-foot">{footer}</div> : null}

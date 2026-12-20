@@ -236,12 +236,17 @@ test('Popover supports showClose={false} and headerAction while keeping Escape d
     await act(async () => trigger.click());
     const popover = container.querySelector('.dp2-popover');
     assert.ok(popover);
+    assert.equal(popover.getAttribute('aria-label'), 'Header test');
     assert.equal(popover.querySelector('.dp2-overlay-title')?.getAttribute('title'), 'Header test');
     assert.equal(popover.querySelector('.dp2-overlay-close'), null);
     const hdrBtn = popover.querySelector('.dp2-overlay-actions #hdr-action');
     assert.ok(hdrBtn);
-    await act(async () => hdrBtn.click());
+    await act(async () => {
+      hdrBtn.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
+      hdrBtn.click();
+    });
     assert.equal(actionClicks, 1);
+    assert.ok(container.querySelector('.dp2-popover'));
 
     await act(async () => {
       document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -265,6 +270,48 @@ test('Popover supports showClose={false} and headerAction while keeping Escape d
     );
     await act(async () => container.querySelector('#open').click());
     assert.equal(container.querySelector('.dp2-overlay-actions'), null);
+  });
+});
+
+test('Modal supports headerAction and showClose={false} while keeping focus trap and Escape dismissal', async () => {
+  await withDom(async ({ container, root, document, win }) => {
+    document.body.setAttribute('data-dpui-motion', 'reduced');
+    let open = true;
+    await act(async () =>
+      root.render(
+        React.createElement(
+          Modal,
+          {
+            open: true,
+            onOpenChange: (next) => { open = next; },
+            title: 'Details',
+            showClose: false,
+            headerAction: React.createElement(
+              React.Fragment,
+              null,
+              React.createElement('button', { type: 'button', id: 'head-a' }, 'A'),
+              React.createElement('button', { type: 'button', id: 'head-b' }, 'B'),
+            ),
+          },
+          'Modal body',
+        ),
+      ),
+    );
+
+    const modal = container.querySelector('.dp2-modal');
+    assert.ok(modal);
+    const actions = modal.querySelector('.dp2-overlay-actions');
+    assert.ok(actions);
+    assert.equal(actions.querySelectorAll('button').length, 2);
+    assert.equal(modal.querySelector('.dp2-overlay-close'), null);
+    assert.equal(modal.getAttribute('aria-label'), 'Details');
+    // With the close button hidden, the first head action becomes the initial focus target.
+    assert.equal(document.activeElement?.id, 'head-a');
+
+    await act(async () => {
+      document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    assert.equal(open, false);
   });
 });
 
