@@ -220,6 +220,12 @@ export interface ComposerQuotaPillProps {
   readonly onRefresh?: () => void;
   readonly refreshing?: boolean;
   readonly refreshLabel?: React.ReactNode;
+  /** Where to place the built-in refresh button. Defaults to `'footer'`. */
+  readonly refreshPlacement?: 'footer' | 'header' | 'none';
+  /** Whether to render the popover header close button. Defaults to `true`. */
+  readonly showClose?: boolean;
+  /** Optional control rendered in the popover header before the close button. */
+  readonly headerAction?: React.ReactNode;
   readonly closeLabel?: string;
   readonly side?: OverlaySide;
   readonly align?: OverlayAlign;
@@ -250,6 +256,9 @@ export function ComposerQuotaPill({
   onRefresh,
   refreshing = false,
   refreshLabel,
+  refreshPlacement = 'footer',
+  showClose = true,
+  headerAction,
   closeLabel,
   side = 'above',
   align = 'end',
@@ -318,6 +327,30 @@ export function ComposerQuotaPill({
     </button>
   );
 
+  const refreshButton = onRefresh ? (
+    <Button
+      size="sm"
+      variant={refreshPlacement === 'header' ? 'ghost' : 'subtle'}
+      loading={refreshing}
+      onClick={onRefresh}
+    >
+      {refreshing ? messages.refreshing : refreshLabel ?? messages.refresh}
+    </Button>
+  ) : null;
+  const resolvedHeaderAction =
+    refreshPlacement === 'header' && refreshButton ? (
+      headerAction !== undefined ? (
+        <>
+          {headerAction}
+          {refreshButton}
+        </>
+      ) : (
+        refreshButton
+      )
+    ) : (
+      headerAction
+    );
+
   return (
     <UiRoot contents>
       <Popover
@@ -327,21 +360,139 @@ export function ComposerQuotaPill({
         defaultOpen={defaultOpen}
         onOpenChange={onOpenChange}
         closeLabel={closeLabel}
+        showClose={showClose}
+        headerAction={resolvedHeaderAction}
         side={side}
         align={align}
         className={popoverClassName ? `dp2-quota-popover ${popoverClassName}` : 'dp2-quota-popover'}
       >
         <div className="dp2-quota-popover-body">
           {children}
-          {onRefresh ? (
-            <div className="dp2-quota-popover-footer">
-              <Button size="sm" variant="subtle" loading={refreshing} onClick={onRefresh}>
-                {refreshing ? messages.refreshing : refreshLabel ?? messages.refresh}
-              </Button>
-            </div>
+          {refreshPlacement === 'footer' && refreshButton ? (
+            <div className="dp2-quota-popover-footer">{refreshButton}</div>
           ) : null}
         </div>
       </Popover>
     </UiRoot>
+  );
+}
+
+export interface TurnUsageMetric {
+  readonly id?: string;
+  readonly label?: React.ReactNode;
+  readonly value: React.ReactNode;
+  readonly tone?: Tone;
+  /** Mark this metric as estimated (`≈`). */
+  readonly approximate?: boolean;
+  /** Native hover tooltip for this metric. */
+  readonly tooltip?: string;
+}
+
+export interface TurnUsageLineProps {
+  /** Ordered usage metrics rendered inline with subtle separators. */
+  readonly items: readonly TurnUsageMetric[];
+  /** Optional leading icon or concise label. */
+  readonly leading?: React.ReactNode;
+  /** Mark the line as loading (dims existing items or shows `loadingLabel`). */
+  readonly loading?: boolean;
+  /** Optional placeholder shown when `loading` is true and `items` is empty. */
+  readonly loadingLabel?: React.ReactNode;
+  /** Mark the whole line as estimated (`≈`). */
+  readonly approximate?: boolean;
+  /** Tooltip / accessible label describing why values are estimated. */
+  readonly approximateLabel?: string;
+  /** Native hover tooltip for the whole line. */
+  readonly tooltip?: string;
+  /** Optional refresh callback rendered as a compact trailing ghost button. */
+  readonly onRefresh?: () => void;
+  readonly refreshing?: boolean;
+  readonly refreshLabel?: React.ReactNode;
+  readonly ariaLabel?: string;
+  readonly className?: string;
+}
+
+/**
+ * Pure presentational single-line usage summary suitable for completed-turn
+ * footers (e.g. `conversation.chat.turnTail`) and compact status strips.
+ * Performs no network requests and carries no billing semantics.
+ */
+export function TurnUsageLine({
+  items,
+  leading,
+  loading = false,
+  loadingLabel,
+  approximate = false,
+  approximateLabel,
+  tooltip,
+  onRefresh,
+  refreshing = false,
+  refreshLabel,
+  ariaLabel,
+  className,
+}: TurnUsageLineProps) {
+  const { messages } = useUi();
+  if (!loading && items.length === 0 && leading === undefined && !onRefresh) {
+    return null;
+  }
+  return (
+    <div
+      className={className ? `dp2-turn-usage ${className}` : 'dp2-turn-usage'}
+      data-loading={loading ? 'true' : undefined}
+      data-approximate={approximate ? 'true' : undefined}
+      title={tooltip}
+      aria-label={ariaLabel}
+      aria-busy={loading || undefined}
+    >
+      {leading !== undefined ? (
+        <span className="dp2-turn-usage-leading" aria-hidden="true">
+          {leading}
+        </span>
+      ) : null}
+      {approximate ? (
+        <span
+          className="dp2-turn-usage-approx"
+          title={approximateLabel}
+          aria-label={approximateLabel}
+          aria-hidden={approximateLabel ? undefined : true}
+        >
+          ≈
+        </span>
+      ) : null}
+      {items.length > 0 ? (
+        <span className="dp2-turn-usage-items">
+          {items.map((item, idx) => (
+            <span
+              key={item.id ?? `${idx}`}
+              className="dp2-turn-usage-item"
+              data-tone={item.tone}
+              title={item.tooltip}
+            >
+              {item.approximate ? (
+                <span className="dp2-turn-usage-approx" aria-hidden="true">
+                  ≈
+                </span>
+              ) : null}
+              {item.label !== undefined ? (
+                <span className="dp2-turn-usage-label">{item.label}</span>
+              ) : null}
+              <span className="dp2-turn-usage-value">{item.value}</span>
+            </span>
+          ))}
+        </span>
+      ) : loading && loadingLabel !== undefined ? (
+        <span className="dp2-turn-usage-loading">{loadingLabel}</span>
+      ) : null}
+      {onRefresh ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="dp2-turn-usage-refresh"
+          loading={refreshing}
+          onClick={onRefresh}
+        >
+          {refreshing ? messages.refreshing : refreshLabel ?? messages.refresh}
+        </Button>
+      ) : null}
+    </div>
   );
 }

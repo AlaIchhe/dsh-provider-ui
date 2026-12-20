@@ -47,11 +47,11 @@ npm install dsh-provider-ui
 | 子路径 | 内容 |
 | --- | --- |
 | `dsh-provider-ui` | 全量公共导出 |
-| `dsh-provider-ui/dsh` | `registerProviderSettings`、`registerComposerQuotaSlot`、DSH 0.3 插槽常量与类型 |
+| `dsh-provider-ui/dsh` | `registerProviderSettings`、`registerComposerQuotaSlot`、`registerComposerDockSlot`、`registerTurnTailSlot`、`registerAssistantActionSlot`、`registerModelMenuOptionSlot`、`registerModelMenuPaneSlot`、`registerModelsProviderCardSlot`、`registerModelsFooterSlot`、`registerPluginDetailSectionSlot`、`registerQuotaNoticeSlot`、DSH 0.3.x 插槽常量与类型 |
 | `dsh-provider-ui/context` | `UiProvider`、`UiRoot`、`useUi` |
 | `dsh-provider-ui/settings` | `SettingsPage`、`SettingsTabs`、`SettingsGroup`、`SettingsRow`、`PreviewCards`、`DirtyBar` |
 | `dsh-provider-ui/models` | `ModelList` |
-| `dsh-provider-ui/quota` | `QuotaProgressBar`、`SegmentedQuotaBar`、`ComposerQuotaPill`、`resolveQuotaTone` |
+| `dsh-provider-ui/quota` | `QuotaProgressBar`、`SegmentedQuotaBar`、`ComposerQuotaPill`、`TurnUsageLine`、`resolveQuotaTone` |
 | `dsh-provider-ui/primitives` | 全部基础原语、分段导航原语、`Popover` / `PopoverItem` / `PopoverDivider` / `Modal` |
 | `dsh-provider-ui/core` | Token 常量、`mountProviderUiStyles`、`motionMs`、浮层定位与缩放、`useSettingsDraft`、`useCommittedInput`、`useStableScrollerGutter` |
 | `dsh-provider-ui/styles.css` | 预构建的 `@layer dpui` 静态样式表 |
@@ -371,6 +371,48 @@ export function apply(ctx: DshClientContext) {
 ```
 
 > **胶囊内进度条**：未传 `miniBars` 时，只要 `percent` 为有效数值，`ComposerQuotaPill` 会在胶囊按钮内部自动渲染一条与 `tone` 同色的进度条；传入 `miniBars`（最多 5 条）可展示多条额度窗口进度条，传 `[]` 可仅保留圆点与文字。
+
+> **浮层头部自定义**：`Popover` 与 `ComposerQuotaPill` 现均支持 `showClose?: boolean`（默认 `true`，隐藏后仍保留 `Escape` 与点击外部关闭）及 `headerAction?: ReactNode`；`ComposerQuotaPill` 额外支持 `refreshPlacement?: 'footer' | 'header' | 'none'`（默认 `'footer'`），无需再注入 `<style>` 隐藏 `.dp2-overlay-close`。
+
+#### 扩展插槽速查表（DSH 0.3.x）
+
+| 辅助函数 | 插槽常量 / 槽位名 | `kind` / `scope` | 典型用途 |
+| --- | --- | --- | --- |
+| `registerTurnTailSlot` | `TURN_TAIL_SLOT`（`conversation.chat.turnTail`） | `list` / `session` | 完成轮次操作行上方的单行信息（可搭配 `TurnUsageLine`），无内容时返回 `null` |
+| `registerComposerDockSlot` | `COMPOSER_DOCK_SLOT`（`conversation.composer.dock`） | `list` / `session` | 输入框卡片下方的环境状态条；浮层由 `UiProvider` 自动 portal 到 body |
+| `registerAssistantActionSlot` | `ASSISTANT_ACTIONS_SLOT`（`conversation.chat.assistant-actions`） | `list` / `session` | 已完成 assistant 消息操作行内按钮；异步操作可加 `data-action-ongoing` 防止 hover-only 行隐藏 |
+| `registerModelMenuOptionSlot` | `MODEL_MENU_OPTIONS_SLOT`（`conversation.input.model.options`） | `list` / `session` | 模型菜单根级选项；交互项需渲染为 `role="menuitem" \| "menuitemradio" \| "switch"` 的 `button` |
+| `registerModelMenuPaneSlot` | `MODEL_MENU_PANE_SLOT`（`conversation.input.model.pane`） | `keyed` / `session` | 模型菜单子面板（与 `openPane({ key, title })` 对应） |
+| `registerModelsProviderCardSlot` | `MODELS_PROVIDER_CARD_SLOT`（`settings.models.provider-card`） | `keyed` / `root` | 原生「设置 → 模型」卡片内按适配器命名空间扩展 |
+| `registerModelsFooterSlot` | `MODELS_FOOTER_SLOT`（`settings.models.footer`） | `list` / `root` | 「设置 → 模型」列表底部扩展区 |
+| `registerPluginDetailSectionSlot` | `PLUGIN_DETAIL_SECTION_SLOT`（`plugins.detail.section`） | `list` / `root` | 插件 / bundle / 官方项详情页下方区块，无关 subject 返回 `null` |
+| `registerQuotaNoticeSlot` | `QUOTA_NOTICE_SLOT`（`shell.quota-notice`） | `chain` / `root` | 全局配额失败提示链，通过 `select(owner)` 返回非 `null` 值认领并作为 `matched` 传入 |
+
+#### 纯展示每轮用量行（`TurnUsageLine`）
+
+```tsx
+import { TurnUsageLine, registerTurnTailSlot, type DshClientContext, type DshTurnTailSlotProps } from 'dsh-provider-ui';
+
+function MyTurnUsage({ turn, seq }: DshTurnTailSlotProps) {
+  return (
+    <TurnUsageLine
+      approximate
+      approximateLabel="估算值"
+      items={[
+        { id: 'turn', label: '轮次', value: `#${turn.turn}` },
+        { id: 'tokens', label: '用量', value: `${seq}`, tone: 'ok' },
+      ]}
+      onRefresh={() => {
+        /* 刷新统计 */
+      }}
+    />
+  );
+}
+
+export function apply(ctx: DshClientContext) {
+  return registerTurnTailSlot(ctx, { id: 'my-provider-turn-usage', order: 50 }, MyTurnUsage);
+}
+```
 
 #### 额度色调与状态契约（`resolveQuotaTone`）
 

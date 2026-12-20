@@ -207,6 +207,65 @@ test('Nested Modals close top-only on Escape and clean shared stack on unmount',
   });
 });
 
+test('Popover supports showClose={false} and headerAction while keeping Escape dismissal', async () => {
+  await withDom(async ({ container, root, document, win }) => {
+    document.body.setAttribute('data-dpui-motion', 'reduced');
+    let actionClicks = 0;
+
+    await act(async () =>
+      root.render(
+        React.createElement(
+          Popover,
+          {
+            trigger: React.createElement('button', { type: 'button', id: 'open' }, 'Open'),
+            title: 'Header test',
+            showClose: false,
+            headerAction: React.createElement(
+              'button',
+              { type: 'button', id: 'hdr-action', onClick: () => { actionClicks += 1; } },
+              'Refresh',
+            ),
+          },
+          'Body',
+        ),
+      ),
+    );
+
+    const trigger = container.querySelector('#open');
+    await act(async () => trigger.click());
+    const popover = container.querySelector('.dp2-popover');
+    assert.ok(popover);
+    assert.equal(popover.querySelector('.dp2-overlay-close'), null);
+    const hdrBtn = popover.querySelector('.dp2-overlay-actions #hdr-action');
+    assert.ok(hdrBtn);
+    await act(async () => hdrBtn.click());
+    assert.equal(actionClicks, 1);
+
+    await act(async () => {
+      document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    assert.equal(container.querySelector('.dp2-popover'), null);
+    assert.equal(document.activeElement, trigger);
+
+    // Without close button or headerAction, no empty actions wrapper renders.
+    await act(async () =>
+      root.render(
+        React.createElement(
+          Popover,
+          {
+            trigger: React.createElement('button', { type: 'button', id: 'open' }, 'Open'),
+            title: 'Bare header',
+            showClose: false,
+          },
+          'Body',
+        ),
+      ),
+    );
+    await act(async () => container.querySelector('#open').click());
+    assert.equal(container.querySelector('.dp2-overlay-actions'), null);
+  });
+});
+
 test('Popover renders SSR trigger semantics without mounting panel', () => {
   const html = renderToStaticMarkup(
     React.createElement(Popover, {

@@ -2,13 +2,31 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React, { act } from 'react';
 import {
+  ASSISTANT_ACTIONS_SLOT,
+  COMPOSER_DOCK_SLOT,
   COMPOSER_QUOTA_SLOT,
+  MODEL_MENU_OPTIONS_SLOT,
+  MODEL_MENU_PANE_SLOT,
+  MODELS_FOOTER_SLOT,
+  MODELS_PROVIDER_CARD_SLOT,
   PLUGIN_BUNDLE_CONFIG_SLOT,
+  PLUGIN_DETAIL_SECTION_SLOT,
   PLUGIN_ROW_CONFIG_SLOT,
+  QUOTA_NOTICE_SLOT,
   SETTINGS_SECTION_ICON_SLOT,
   SETTINGS_SECTION_SLOT,
+  TURN_TAIL_SLOT,
+  registerAssistantActionSlot,
+  registerComposerDockSlot,
   registerComposerQuotaSlot,
+  registerModelMenuOptionSlot,
+  registerModelMenuPaneSlot,
+  registerModelsFooterSlot,
+  registerModelsProviderCardSlot,
+  registerPluginDetailSectionSlot,
   registerProviderSettings,
+  registerQuotaNoticeSlot,
+  registerTurnTailSlot,
 } from '../dist/adapters/dsh/index.js';
 import { useUi } from '../dist/context/index.js';
 import { withDom } from './dom.mjs';
@@ -353,5 +371,119 @@ test('registerComposerQuotaSlot registers conversation.input.right with session 
     assert.equal(observedProps.sessionId, 'sess-42');
 
     dispose();
+  });
+});
+
+test('all new DSH 0.3 list, keyed, and chain slot helpers bridge UiProvider and preserve metadata', async () => {
+  await withDom(async ({ root }) => {
+    const Portal = ({ children }) => React.createElement(React.Fragment, null, children);
+    const rootInject = () => ({ fromRoot: true });
+    const sessionInject = (sessionId) => ({ fromSession: sessionId });
+
+    const cases = [
+      {
+        slot: COMPOSER_DOCK_SLOT,
+        expectedEmbedded: false,
+        kind: 'list',
+        register: (ctx, Comp) => registerComposerDockSlot(ctx, { id: 'dock', order: 5, label: 'Dock', inject: sessionInject }, Comp),
+        extraProps: { sessionId: 's-1' },
+      },
+      {
+        slot: TURN_TAIL_SLOT,
+        expectedEmbedded: false,
+        kind: 'list',
+        register: (ctx, Comp) => registerTurnTailSlot(ctx, { id: 'tail', order: 10, inject: sessionInject }, Comp),
+        extraProps: { sessionId: 's-2', turn: { turn: 1, start: undefined, end: undefined, status: 'closed', steps: [], data: { get: () => undefined, source: () => ({ getSnapshot: () => undefined, subscribe: () => () => {} }) } }, seq: 42, openFile: () => {} },
+      },
+      {
+        slot: ASSISTANT_ACTIONS_SLOT,
+        expectedEmbedded: false,
+        kind: 'list',
+        register: (ctx, Comp) => registerAssistantActionSlot(ctx, { id: 'act', order: 20, inject: sessionInject }, Comp),
+        extraProps: { sessionId: 's-3', messageId: 'm-1' },
+      },
+      {
+        slot: MODEL_MENU_OPTIONS_SLOT,
+        expectedEmbedded: false,
+        kind: 'list',
+        register: (ctx, Comp) => registerModelMenuOptionSlot(ctx, { id: 'opt', order: 1, inject: sessionInject }, Comp),
+        extraProps: { sessionId: 's-4', locked: false, dismiss: () => {}, reportFailure: () => {}, openPane: () => {} },
+      },
+      {
+        slot: MODEL_MENU_PANE_SLOT,
+        expectedEmbedded: true,
+        kind: 'keyed',
+        register: (ctx, Comp) => registerModelMenuPaneSlot(ctx, { key: 'demo-pane', inject: sessionInject }, Comp),
+        extraProps: { sessionId: 's-5', locked: false, dismiss: () => {}, reportFailure: () => {} },
+      },
+      {
+        slot: MODELS_PROVIDER_CARD_SLOT,
+        expectedEmbedded: true,
+        kind: 'keyed',
+        register: (ctx, Comp) => registerModelsProviderCardSlot(ctx, { key: 'demo-ns', inject: rootInject }, Comp),
+        extraProps: { provider: { provider: 'p1', displayName: 'P1', settingsNs: 'demo-ns', settingsPath: ['p1'], active: true }, configured: true, keyConfigured: true },
+      },
+      {
+        slot: MODELS_FOOTER_SLOT,
+        expectedEmbedded: true,
+        kind: 'list',
+        register: (ctx, Comp) => registerModelsFooterSlot(ctx, { id: 'footer', order: 3, inject: rootInject }, Comp),
+        extraProps: {},
+      },
+      {
+        slot: PLUGIN_DETAIL_SECTION_SLOT,
+        expectedEmbedded: true,
+        kind: 'list',
+        register: (ctx, Comp) => registerPluginDetailSectionSlot(ctx, { id: 'detail', order: 9, inject: rootInject }, Comp),
+        extraProps: { subject: { kind: 'item', id: 'demo' } },
+      },
+      {
+        slot: QUOTA_NOTICE_SLOT,
+        expectedEmbedded: false,
+        kind: 'chain',
+        register: (ctx, Comp) => registerQuotaNoticeSlot(ctx, {
+          select: (owner) => (owner.code === 'QUOTA' ? { tag: 'handled' } : null),
+          priority: 2,
+          inject: rootInject,
+        }, Comp),
+        extraProps: { code: 'QUOTA', message: 'Quota exceeded', dismiss: () => {}, keepOpen: () => () => {}, matched: { tag: 'handled' } },
+      },
+    ];
+
+    for (const c of cases) {
+      const host = createFakeHost();
+      let observedUi;
+      let observedProps;
+      const dispose = c.register(host.fakeCtx, (props) => {
+        observedUi = useUi();
+        observedProps = props;
+        return null;
+      });
+      host.triggerReady();
+
+      assert.equal(host.registered.length, 1, c.slot);
+      const reg = host.registered[0];
+      assert.equal(reg.options.name, c.slot);
+      if (c.kind === 'list') assert.equal(typeof reg.options.id, 'string', c.slot);
+      if (c.kind === 'keyed') assert.equal(typeof reg.options.key, 'string', c.slot);
+      if (c.kind === 'chain') {
+        assert.equal(typeof reg.options.select, 'function', c.slot);
+        assert.deepEqual(reg.options.select({ code: 'QUOTA', message: '', dismiss: () => {}, keepOpen: () => () => {} }), { tag: 'handled' });
+        assert.equal(reg.options.select({ code: 'ACCOUNT_QUOTA', message: '', dismiss: () => {}, keepOpen: () => () => {} }), null);
+      }
+
+      await act(async () =>
+        root.render(React.createElement(reg.Component, { ...makeStandardProps(Portal, 'dark', true), ...c.extraProps })),
+      );
+      assert.equal(observedUi.portal, Portal, c.slot);
+      assert.equal(observedUi.theme, 'dark', c.slot);
+      assert.equal(observedUi.isMobile, true, c.slot);
+      assert.equal(observedUi.embedded, c.expectedEmbedded, c.slot);
+      assert.ok(observedProps, c.slot);
+
+      dispose();
+      assert.ok(host.events.includes(`reg:end:${c.slot}`), c.slot);
+      assert.ok(host.events.includes(`inject:end:${c.slot}`), c.slot);
+    }
   });
 });

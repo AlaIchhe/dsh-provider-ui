@@ -101,6 +101,10 @@ export interface PopoverProps {
   readonly defaultOpen?: boolean;
   readonly onOpenChange?: (open: boolean) => void;
   readonly closeLabel?: string;
+  /** Whether to render the header close button. Escape and outside click still close the popover. */
+  readonly showClose?: boolean;
+  /** Optional control rendered on the right side of the header, before the close button. */
+  readonly headerAction?: ReactNode;
   readonly className?: string;
   readonly side?: OverlaySide;
   readonly align?: OverlayAlign;
@@ -114,6 +118,8 @@ export function Popover({
   defaultOpen = false,
   onOpenChange,
   closeLabel,
+  showClose = true,
+  headerAction,
   className,
   side = 'above',
   align = 'end',
@@ -252,17 +258,24 @@ export function Popover({
     >
       <div className="dp2-overlay-head">
         <strong id={titleId} className="dp2-overlay-title">{title}</strong>
-        <button
-          type="button"
-          className="dp2-overlay-close"
-          aria-label={resolvedCloseLabel}
-          onClick={() => {
-            setOpen(false);
-            queueMicrotask(() => openerRef.current?.focus());
-          }}
-        >
-          {resolvedCloseLabel}
-        </button>
+        {headerAction !== undefined || showClose ? (
+          <div className="dp2-overlay-actions">
+            {headerAction}
+            {showClose ? (
+              <button
+                type="button"
+                className="dp2-overlay-close"
+                aria-label={resolvedCloseLabel}
+                onClick={() => {
+                  setOpen(false);
+                  queueMicrotask(() => openerRef.current?.focus());
+                }}
+              >
+                {resolvedCloseLabel}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       <div className="dp2-overlay-body">{children}</div>
     </div>

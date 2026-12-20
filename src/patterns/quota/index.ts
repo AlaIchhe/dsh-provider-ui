@@ -2,6 +2,7 @@ export {
   ComposerQuotaPill,
   QuotaProgressBar,
   SegmentedQuotaBar,
+  TurnUsageLine,
   resolveQuotaTone,
   type ComposerQuotaMiniBar,
   type ComposerQuotaPillProps,
@@ -9,4 +10,6 @@ export {
   type QuotaSegment,
   type ResolveQuotaToneOptions,
   type SegmentedQuotaBarProps,
+  type TurnUsageLineProps,
+  type TurnUsageMetric,
 } from './Quota.js';

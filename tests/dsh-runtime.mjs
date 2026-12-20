@@ -4,9 +4,21 @@ import test from 'node:test';
 import { setImmediate as settle } from 'node:timers/promises';
 import { Context } from '@deepseek-ai/cordis';
 import { act, createElement as h, useSyncExternalStore } from 'react';
-import { registerComposerQuotaSlot, registerProviderSettings } from '../dist/adapters/dsh/index.js';
+import {
+  registerAssistantActionSlot,
+  registerComposerDockSlot,
+  registerComposerQuotaSlot,
+  registerModelMenuOptionSlot,
+  registerModelMenuPaneSlot,
+  registerModelsFooterSlot,
+  registerModelsProviderCardSlot,
+  registerPluginDetailSectionSlot,
+  registerProviderSettings,
+  registerQuotaNoticeSlot,
+  registerTurnTailSlot,
+} from '../dist/adapters/dsh/index.js';
 import { useUi } from '../dist/context/index.js';
-import { ComposerQuotaPill } from '../dist/patterns/quota/index.js';
+import { ComposerQuotaPill, TurnUsageLine } from '../dist/patterns/quota/index.js';
 import { withDom } from './dom.mjs';
 
 // DSH ships Client entries as browser factories, not as directly importable ESM.
@@ -417,6 +429,138 @@ test('DSH Client: ConfigPageForm mutate, revision conflict, failure, unset and r
       dispose();
       releaseOwner();
     } finally {
+      await act(async () => { unmount?.(); });
+      await ctx.fiber.dispose();
+    }
+  });
+});
+
+test('DSH Client: extended list, keyed, and chain slot helpers render and route through real SlotRegistry', async () => {
+  await withDom(async ({ win, document }) => {
+    const renderer = loadRenderer(win);
+    const ctx = new Context();
+    const app = document.createElement('main');
+    document.body.append(app);
+    document.body.setAttribute('data-dpui-motion', 'reduced');
+    let unmount;
+    const disposers = [];
+    let releaseOwner;
+    try {
+      let openedFile;
+      disposers.push(
+        registerComposerDockSlot(ctx, { id: 'ext-dock' }, ({ sessionId }) =>
+          h('div', { 'data-slot': 'dock' }, `dock:${sessionId}:${useUi().embedded}`)),
+        registerTurnTailSlot(ctx, { id: 'ext-tail' }, ({ turn, seq, openFile }) => {
+          openedFile = openFile;
+          return h('div', { 'data-slot': 'tail' },
+            h(TurnUsageLine, { items: [{ label: 'Turn', value: `${turn.turn}#${seq}` }] }));
+        }),
+        registerAssistantActionSlot(ctx, { id: 'ext-action' }, ({ messageId }) =>
+          h('button', { 'data-slot': 'action', type: 'button' }, messageId)),
+        registerModelMenuOptionSlot(ctx, { id: 'ext-opt' }, ({ locked }) =>
+          h('button', { 'data-slot': 'opt', role: 'menuitem', type: 'button' }, `locked:${locked}`)),
+        registerModelMenuPaneSlot(ctx, { key: 'ext-pane' }, ({ locked }) =>
+          h('div', { 'data-slot': 'pane' }, `pane:${locked}:${useUi().embedded}`)),
+        registerModelsProviderCardSlot(ctx, { key: 'ext-ns' }, ({ provider, configured, keyConfigured }) =>
+          h('div', { 'data-slot': 'card' }, `${provider.provider}:${configured}:${keyConfigured}:${useUi().embedded}`)),
+        registerModelsFooterSlot(ctx, { id: 'ext-footer' }, () =>
+          h('div', { 'data-slot': 'footer' }, `footer:${useUi().embedded}`)),
+        registerPluginDetailSectionSlot(ctx, { id: 'ext-detail' }, ({ subject }) =>
+          h('div', { 'data-slot': 'detail' }, `${subject.kind}:${subject.kind === 'item' ? subject.id : ''}:${useUi().embedded}`)),
+        registerQuotaNoticeSlot(ctx, {
+          select: (owner) => (owner.code === 'ACCOUNT_QUOTA' ? { tag: 'acct' } : null),
+          priority: 1,
+        }, ({ matched, message }) =>
+          h('div', { 'data-slot': 'notice' }, `${matched.tag}:${message}`)),
+      );
+
+      ctx.provide('modules', { activeRecords: () => [], subscribeModules: () => () => {} });
+      ctx.plugin(renderer);
+      await settle();
+      const slots = ctx.slots;
+      const theme = source(makeThemeSnapshot('light', 1));
+      slots.provideRoot({
+        hooks: { theme },
+        props: { useMobile: () => false, useMediaQuery: () => false },
+      });
+      const current = source({ ctx, key: 'S9', props: { sessionId: 'S9' }, hooks: {}, keyedHooks: {} });
+      slots.installScope('session', {
+        current, bindingSource: () => current, renderArea: () => null,
+      });
+      ctx.provide('theme', { getTheme: theme.getSnapshot });
+      ctx.provide('uiResponsive', {});
+      await settle();
+
+      const noopStore = { get: () => undefined, source: () => ({ getSnapshot: () => undefined, subscribe: () => () => {} }) };
+      releaseOwner = slots.register({
+        name: 'root',
+        children: {
+          'conversation.composer.dock': { kind: 'list', scope: 'session' },
+          'conversation.chat.turnTail': { kind: 'list', scope: 'session' },
+          'conversation.chat.assistant-actions': { kind: 'list', scope: 'session' },
+          'conversation.input.model.options': { kind: 'list', scope: 'session' },
+          'conversation.input.model.pane': { kind: 'keyed', scope: 'session' },
+          'settings.models.provider-card': { kind: 'keyed', scope: 'root' },
+          'settings.models.footer': { kind: 'list', scope: 'root' },
+          'plugins.detail.section': { kind: 'list', scope: 'root' },
+          'shell.quota-notice': { kind: 'chain', scope: 'root' },
+        },
+      }, ({ renderSlot, renderSlotChain }) => h('div', null,
+        renderSlot('conversation.composer.dock', {}),
+        renderSlot('conversation.chat.turnTail', {
+          turn: { turn: 7, start: undefined, end: undefined, status: 'closed', steps: [], data: noopStore },
+          seq: 99,
+          openFile: (p) => { openedFile = p; },
+        }),
+        renderSlot('conversation.chat.assistant-actions', { messageId: 'msg-1' }),
+        renderSlot('conversation.input.model.options', { locked: true, dismiss: () => {}, reportFailure: () => {}, openPane: () => {} }),
+        renderSlot('conversation.input.model.pane', { locked: false, dismiss: () => {}, reportFailure: () => {} }, { entryKey: 'ext-pane' }),
+        renderSlot('settings.models.provider-card', {
+          provider: { provider: 'demo', displayName: 'Demo', settingsNs: 'ext-ns', settingsPath: ['demo'], active: true },
+          configured: true,
+          keyConfigured: false,
+        }, { entryKey: 'ext-ns' }),
+        renderSlot('settings.models.footer', {}),
+        renderSlot('plugins.detail.section', { subject: { kind: 'item', id: 'foo' } }),
+        renderSlotChain('shell.quota-notice', { code: 'ACCOUNT_QUOTA', message: 'Limit reached', dismiss: () => {}, keepOpen: () => () => {} }),
+        renderSlotChain('shell.quota-notice', { code: 'QUOTA', message: 'Skipped', dismiss: () => {}, keepOpen: () => () => {} }),
+      ));
+
+      await act(async () => { unmount = ctx.uiRenderer.mount(app); });
+      assert.equal(app.querySelector('[data-slot="dock"]').textContent, 'dock:S9:false');
+      assert.equal(app.querySelector('[data-slot="tail"]').textContent, 'Turn7#99');
+      assert.equal(app.querySelector('[data-slot="action"]').textContent, 'msg-1');
+      assert.equal(app.querySelector('[data-slot="opt"]').textContent, 'locked:true');
+      assert.equal(app.querySelector('[data-slot="pane"]').textContent, 'pane:false:true');
+      assert.equal(app.querySelector('[data-slot="card"]').textContent, 'demo:true:false:true');
+      assert.equal(app.querySelector('[data-slot="footer"]').textContent, 'footer:true');
+      assert.equal(app.querySelector('[data-slot="detail"]').textContent, 'item:foo:true');
+      assert.equal(app.querySelectorAll('[data-slot="notice"]').length, 1);
+      assert.equal(app.querySelector('[data-slot="notice"]').textContent, 'acct:Limit reached');
+      assert.equal(typeof openedFile, 'function');
+
+      await act(async () => {
+        for (const dispose of disposers.splice(0).reverse()) dispose();
+        await settle();
+      });
+      for (const name of [
+        'conversation.composer.dock',
+        'conversation.chat.turnTail',
+        'conversation.chat.assistant-actions',
+        'conversation.input.model.options',
+        'conversation.input.model.pane',
+        'settings.models.provider-card',
+        'settings.models.footer',
+        'plugins.detail.section',
+        'shell.quota-notice',
+      ]) {
+        assert.equal(slots.entries(name).length, 0, name);
+      }
+      releaseOwner();
+      releaseOwner = undefined;
+    } finally {
+      for (const dispose of disposers.splice(0).reverse()) dispose();
+      releaseOwner?.();
       await act(async () => { unmount?.(); });
       await ctx.fiber.dispose();
     }

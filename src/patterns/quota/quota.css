@@ -240,3 +240,105 @@
   padding-top: 8px;
   border-top: 0.5px solid var(--dpui-line);
 }
+
+/* TurnUsageLine — compact, pure-presentational single-line usage summary */
+.dp2-turn-usage {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--dpui-subtle);
+  font-size: var(--dpui-fs-xs);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp2-turn-usage[data-loading="true"] {
+  opacity: 0.64;
+}
+
+.dp2-turn-usage-leading {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--dpui-caption);
+}
+
+.dp2-turn-usage-items {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.dp2-turn-usage-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dp2-turn-usage-item + .dp2-turn-usage-item::before {
+  content: "·";
+  margin-right: 4px;
+  color: var(--dpui-caption);
+}
+
+.dp2-turn-usage-item[data-tone="ok"] .dp2-turn-usage-value {
+  color: var(--dpui-success);
+}
+
+.dp2-turn-usage-item[data-tone="warn"] .dp2-turn-usage-value {
+  color: var(--dpui-warning);
+}
+
+.dp2-turn-usage-item[data-tone="error"] .dp2-turn-usage-value {
+  color: var(--dpui-error);
+}
+
+.dp2-turn-usage-item[data-tone="brand"] .dp2-turn-usage-value {
+  color: var(--dpui-accent);
+}
+
+.dp2-turn-usage-item[data-tone="idle"] .dp2-turn-usage-value {
+  color: var(--dpui-idle);
+}
+
+.dp2-turn-usage-label {
+  color: var(--dpui-caption);
+  white-space: nowrap;
+}
+
+.dp2-turn-usage-value {
+  color: var(--dpui-muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dp2-turn-usage-approx {
+  color: var(--dpui-caption);
+  flex: none;
+}
+
+.dp2-turn-usage-loading {
+  color: var(--dpui-caption);
+}
+
+.dp2-turn-usage-refresh {
+  flex: none;
+  padding: 2px 6px;
+  min-height: 22px;
+  font-size: var(--dpui-fs-xs);
+  color: var(--dpui-subtle);
+}
+
+.dp2-turn-usage-refresh:hover:not(:disabled) {
+  color: var(--dpui-text);
+  background: var(--dpui-hover);
+}

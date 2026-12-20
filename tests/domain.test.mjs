@@ -6,6 +6,7 @@ import {
   ModelList,
   QuotaProgressBar,
   SegmentedQuotaBar,
+  TurnUsageLine,
   resolveQuotaTone,
 } from '../dist/index.js';
 import { withDom } from './dom.mjs';
@@ -185,5 +186,96 @@ test('ComposerQuotaPill renders inline quota bars from percent and miniBars', as
       ),
     );
     assert.equal(container.querySelectorAll('.dp2-quota-pill .dp2-quota-mini-bar').length, 0);
+  });
+});
+
+test('ComposerQuotaPill forwards showClose, headerAction, and refreshPlacement', async () => {
+  await withDom(async ({ container, root, document }) => {
+    document.body.setAttribute('data-dpui-motion', 'reduced');
+    let refreshed = 0;
+
+    await act(async () =>
+      root.render(
+        React.createElement(ComposerQuotaPill, {
+          label: 'Quota',
+          title: 'Usage',
+          percent: 50,
+          showClose: false,
+          refreshPlacement: 'header',
+          headerAction: React.createElement('span', { className: 'extra-action' }, 'Info'),
+          onRefresh: () => { refreshed += 1; },
+        }, 'Details'),
+      ),
+    );
+
+    await act(async () => container.querySelector('.dp2-quota-pill').click());
+    assert.equal(container.querySelector('.dp2-overlay-close'), null);
+    assert.equal(container.querySelector('.dp2-quota-popover-footer'), null);
+    assert.ok(container.querySelector('.dp2-overlay-actions .extra-action'));
+    const headerRefresh = container.querySelector('.dp2-overlay-actions button');
+    assert.ok(headerRefresh);
+    await act(async () => headerRefresh.click());
+    assert.equal(refreshed, 1);
+
+    await act(async () =>
+      root.render(
+        React.createElement(ComposerQuotaPill, {
+          label: 'Quota',
+          title: 'Usage',
+          percent: 50,
+          refreshPlacement: 'none',
+          onRefresh: () => { refreshed += 1; },
+        }, 'Details'),
+      ),
+    );
+    assert.equal(container.querySelector('.dp2-quota-popover-footer'), null);
+    assert.equal(container.querySelector('.dp2-overlay-actions .dp2-button'), null);
+  });
+});
+
+test('TurnUsageLine renders pure presentational metrics, approximate marker, loading state, and refresh', async () => {
+  await withDom(async ({ container, root }) => {
+    // Empty and not loading returns null (matches DSH turnTail contract).
+    await act(async () => root.render(React.createElement(TurnUsageLine, { items: [] })));
+    assert.equal(container.querySelector('.dp2-turn-usage'), null);
+
+    // Loading with empty items shows placeholder and aria-busy.
+    await act(async () =>
+      root.render(React.createElement(TurnUsageLine, { items: [], loading: true, loadingLabel: 'Loading…' })),
+    );
+    const loadingEl = container.querySelector('.dp2-turn-usage');
+    assert.ok(loadingEl);
+    assert.equal(loadingEl.getAttribute('aria-busy'), 'true');
+    assert.equal(loadingEl.textContent, 'Loading…');
+
+    // Full metrics + line approximate + item approximate + tooltip + refresh.
+    let refreshed = 0;
+    await act(async () =>
+      root.render(
+        React.createElement(TurnUsageLine, {
+          leading: React.createElement('span', { className: 'lead-icon' }, '*'),
+          approximate: true,
+          approximateLabel: 'Estimated values',
+          tooltip: 'Turn usage summary',
+          items: [
+            { id: 'in', label: 'In', value: '1.2k', tooltip: 'Input tokens' },
+            { id: 'out', label: 'Out', value: '340', tone: 'ok', approximate: true },
+          ],
+          onRefresh: () => { refreshed += 1; },
+        }),
+      ),
+    );
+    const el = container.querySelector('.dp2-turn-usage');
+    assert.equal(el.getAttribute('title'), 'Turn usage summary');
+    assert.equal(el.getAttribute('data-approximate'), 'true');
+    assert.equal(el.querySelector('.dp2-turn-usage-approx').getAttribute('aria-label'), 'Estimated values');
+    const items = el.querySelectorAll('.dp2-turn-usage-item');
+    assert.equal(items.length, 2);
+    assert.equal(items[0].getAttribute('title'), 'Input tokens');
+    assert.equal(items[1].getAttribute('data-tone'), 'ok');
+    assert.ok(items[1].querySelector('.dp2-turn-usage-approx'));
+
+    await act(async () => el.querySelector('.dp2-turn-usage-refresh').click());
+    assert.equal(refreshed, 1);
   });
 });

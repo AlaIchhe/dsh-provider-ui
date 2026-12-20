@@ -36,8 +36,8 @@ Peer dependency: `react ^19.3.1`.
 | `dsh-provider-ui/primitives` | `Button`, `ConfirmButton`, `Switch`, `TextInput`, `SecretInput`, `Textarea`, `Select`, `Field`, `Tag`, `Chip`, `StatusDot`, `Notice`, `CodeBlock`, `KeyValueRow`, `Stack`, `Row`, `Grid`, `Card`, `SegmentGroup`, `SegmentedControl`, `Popover`, `PopoverItem`, `PopoverDivider`, `Modal` |
 | `dsh-provider-ui/settings` | `SettingsPage`, `SettingsTabs`, `SettingsGroup`, `SettingsRow`, `PreviewCards`, `DirtyBar` |
 | `dsh-provider-ui/models` | `ModelList` |
-| `dsh-provider-ui/quota` | `QuotaProgressBar`, `SegmentedQuotaBar`, `ComposerQuotaPill`, `resolveQuotaTone` |
-| `dsh-provider-ui/dsh` | `registerProviderSettings`, `registerComposerQuotaSlot`, DSH 0.3.0 slot constants & types |
+| `dsh-provider-ui/quota` | `QuotaProgressBar`, `SegmentedQuotaBar`, `ComposerQuotaPill`, `TurnUsageLine`, `resolveQuotaTone` |
+| `dsh-provider-ui/dsh` | `registerProviderSettings`, `registerComposerQuotaSlot`, `registerComposerDockSlot`, `registerTurnTailSlot`, `registerAssistantActionSlot`, `registerModelMenuOptionSlot`, `registerModelMenuPaneSlot`, `registerModelsProviderCardSlot`, `registerModelsFooterSlot`, `registerPluginDetailSectionSlot`, `registerQuotaNoticeSlot`, DSH 0.3.x slot constants & types |
 | `dsh-provider-ui/styles.css` | Pre-built `@layer dpui` stylesheet (also auto-mounted by `UiRoot`) |
 
 ## Quick Start

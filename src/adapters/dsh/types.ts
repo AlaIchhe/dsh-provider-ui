@@ -2,7 +2,7 @@ import type React from 'react';
 import type { OverlayViewport, UiMessages } from '../../core/index.js';
 import type { UiPortalComponent, UiThemeMode } from '../../context/index.js';
 
-// Portable projection of DSH 0.3.0-rc.1, verified against official types in tests/contracts/dsh.ts.
+// Portable projection of DSH 0.3.x, verified against official types in tests/contracts/dsh.ts.
 export type DshThemePreference = 'light' | 'dark' | 'system';
 export type DshFontRole = 'text' | 'code' | 'terminal';
 export type DshFontSizes = Readonly<Record<DshFontRole, number>>;
@@ -17,6 +17,8 @@ export interface DshThemeSnapshot {
   readonly themes: readonly DshThemeDefinition[];
 }
 export type DshSnapshotSelectorHook<T> = <S>(selector: (snapshot: T) => S, equal?: (left: S, right: S) => boolean) => S;
+
+/** Standard props guaranteed on every root- and session-scoped DSH slot. */
 export interface DshStandardSlotProps {
   readonly useDocumentPortal: () => UiPortalComponent;
   readonly useDocumentViewport: () => OverlayViewport;
@@ -24,9 +26,15 @@ export interface DshStandardSlotProps {
   readonly useMobile: () => boolean;
   readonly useMediaQuery: (query: string) => boolean;
 }
+/** Standard props guaranteed on session-scoped DSH slots. */
+export interface DshSessionStandardSlotProps extends DshStandardSlotProps {
+  readonly sessionId: string;
+}
+
 export interface DshSettingsSectionProps extends DshStandardSlotProps { readonly close: () => void }
 export interface DshSettingsSectionIconProps { readonly size: number; readonly active: boolean }
-export interface DshComposerSlotProps extends DshStandardSlotProps { readonly sessionId: string }
+export interface DshComposerSlotProps extends DshSessionStandardSlotProps {}
+export interface DshComposerDockSlotProps extends DshSessionStandardSlotProps {}
 
 export type DshJsonValue = null | boolean | number | string | DshJsonValue[] | { [key: string]: DshJsonValue };
 export type DshSettingsPathOp =
@@ -49,36 +57,186 @@ export interface DshPluginConfigViewProps<T = Record<string, unknown>> extends D
   readonly form?: DshConfigPageForm<T> | undefined;
 }
 export type DshSettingsPageProps = DshSettingsSectionProps | (DshPluginConfigViewProps & { view: 'page' });
+
+export type DshPluginAvailability = 'installation' | 'profile' | 'missing';
+export interface DshPluginRowRef {
+  readonly rowId: string;
+  readonly moduleName: string;
+  readonly enabled: boolean;
+}
+export interface DshPluginPackageRef {
+  readonly name: string;
+  readonly version?: string;
+  readonly installed: boolean;
+  readonly availability: DshPluginAvailability;
+  readonly official: boolean;
+  readonly enabled: boolean;
+  readonly rows: readonly DshPluginRowRef[];
+}
+export type DshPluginsSubject =
+  | { readonly kind: 'bundle'; readonly pkg: DshPluginPackageRef }
+  | { readonly kind: 'row'; readonly pkg: DshPluginPackageRef; readonly row: DshPluginRowRef }
+  | { readonly kind: 'item'; readonly id: string };
+export interface DshPluginDetailSectionSlotProps extends DshStandardSlotProps {
+  readonly subject: DshPluginsSubject;
+}
+
+export interface DshLlmNativeAuth {
+  readonly env: readonly string[];
+  readonly oauth: boolean;
+}
+export interface DshProviderDirectoryEntry {
+  readonly provider: string;
+  readonly displayName: string;
+  readonly settingsNs: string;
+  readonly settingsPath: readonly string[];
+  readonly active: boolean;
+  readonly declared?: boolean;
+  readonly defaultBaseURL?: string;
+  readonly baseURLEnv?: readonly string[];
+  readonly nativeAuth?: DshLlmNativeAuth;
+  readonly error?: string;
+}
+export interface DshModelsProviderCardSlotProps extends DshStandardSlotProps {
+  readonly provider: DshProviderDirectoryEntry;
+  readonly configured: boolean;
+  readonly keyConfigured: boolean;
+}
+export interface DshModelsFooterSlotProps extends DshStandardSlotProps {
+  readonly children?: never;
+}
+
 export type Disposer = () => void;
+export interface DshLocationDataSource<Value = unknown> {
+  readonly getSnapshot: () => Value;
+  readonly subscribe: (listener: () => void) => Disposer;
+}
+export interface DshLocationDataStore {
+  get(key: never): unknown;
+  source(key: never): DshLocationDataSource<unknown>;
+}
+export interface DshLocationBoundaryEvent {
+  readonly seq: number;
+  readonly type: string;
+}
+export interface DshStepLocation {
+  readonly turn: number;
+  readonly step: number;
+  readonly start: DshLocationBoundaryEvent | undefined;
+  readonly end: DshLocationBoundaryEvent | undefined;
+  readonly status: 'open' | 'closed' | 'unknown';
+  readonly data: DshLocationDataStore;
+}
+export interface DshTurnLocation {
+  readonly turn: number;
+  readonly start: DshLocationBoundaryEvent | undefined;
+  readonly end: DshLocationBoundaryEvent | undefined;
+  readonly status: 'open' | 'closed' | 'unknown';
+  readonly steps: readonly DshStepLocation[];
+  readonly data: DshLocationDataStore;
+}
+export interface DshTurnTailSlotProps extends DshSessionStandardSlotProps {
+  readonly turn: DshTurnLocation;
+  readonly seq: number;
+  readonly openFile: (path: string) => void;
+}
+export interface DshAssistantActionSlotProps extends DshSessionStandardSlotProps {
+  readonly messageId: string;
+}
+
+export interface DshModelMenuPaneRef {
+  readonly key: string;
+  readonly title: string;
+}
+export interface DshModelMenuControls {
+  readonly locked: boolean;
+  readonly dismiss: () => void;
+  readonly reportFailure: (message: string) => void;
+}
+export interface DshModelMenuOptionsSlotProps extends DshSessionStandardSlotProps, DshModelMenuControls {
+  readonly openPane: (pane: DshModelMenuPaneRef) => void;
+}
+export interface DshModelMenuPaneSlotProps extends DshSessionStandardSlotProps, DshModelMenuControls {}
+
+export type DshQuotaNoticeCode = 'QUOTA' | 'ACCOUNT_QUOTA';
+export interface DshQuotaNoticeOwnerProps {
+  readonly code: DshQuotaNoticeCode;
+  readonly message: string;
+  readonly dismiss: () => void;
+  readonly keepOpen: () => Disposer;
+}
+export interface DshQuotaNoticeSlotProps<Matched = unknown> extends DshStandardSlotProps, DshQuotaNoticeOwnerProps {
+  readonly matched: Matched;
+}
+
 type Label = string | (() => string);
 type RootInject = () => object;
 type SessionInject = (sessionId: string) => object;
-export type DshSlotRegistrationOptions = { priority?: number; locale?: string } & (
-  | ({ name: 'settings.section'; id: string; order?: number; label?: Label; inject?: RootInject })
-  | ({ name: 'settings.section.icon'; id: string; priority?: number })
-  | ({ name: 'conversation.input.right'; id: string; order?: number; label?: Label; inject?: SessionInject })
-  | ({ name: 'plugins.bundle.config' | 'plugins.row.config'; key: string; inject?: RootInject })
-);
+type ChainSelect<Owner, Matched = unknown> = (owner: Owner) => Matched | null;
 
-// Project only the common call surface of the two SlotCore.register overloads.
-// Entry metadata (including inject) is checked separately by slot name below.
-type Identity = { name: 'settings.section' | 'settings.section.icon' | 'conversation.input.right'; id: string }
-  | { name: 'plugins.bundle.config' | 'plugins.row.config'; key: string };
-export interface DshSlotRegistry {
-  inject(name: Identity['name'], callback: () => Disposer): Disposer;
-  register(options: Identity, component: React.FC<never>): Disposer;
+type RootListSlotName =
+  | 'settings.section'
+  | 'settings.models.footer'
+  | 'plugins.detail.section';
+type SessionListSlotName =
+  | 'conversation.input.right'
+  | 'conversation.composer.dock'
+  | 'conversation.chat.turnTail'
+  | 'conversation.chat.assistant-actions'
+  | 'conversation.input.model.options';
+type RootKeyedSlotName =
+  | 'plugins.bundle.config'
+  | 'plugins.row.config'
+  | 'settings.models.provider-card';
+type SessionKeyedSlotName = 'conversation.input.model.pane';
+type ChainSlotName = 'shell.quota-notice';
+
+export type DshSlotName =
+  | RootListSlotName
+  | 'settings.section.icon'
+  | SessionListSlotName
+  | RootKeyedSlotName
+  | SessionKeyedSlotName
+  | ChainSlotName;
+export type DshProviderSettingsSlotName =
+  | 'settings.section'
+  | 'settings.section.icon'
+  | 'plugins.bundle.config'
+  | 'plugins.row.config';
+
+export type DshSlotRegistrationOptions<Name extends DshSlotName = DshSlotName> =
+  { priority?: number; locale?: string } & (
+    | (Name extends RootListSlotName ? { name: Name; id: string; order?: number; label?: Label; inject?: RootInject } : never)
+    | (Name extends 'settings.section.icon' ? { name: Name; id: string } : never)
+    | (Name extends SessionListSlotName ? { name: Name; id: string; order?: number; label?: Label; inject?: SessionInject } : never)
+    | (Name extends RootKeyedSlotName ? { name: Name; key: string; inject?: RootInject } : never)
+    | (Name extends SessionKeyedSlotName ? { name: Name; key: string; inject?: SessionInject } : never)
+    | (Name extends ChainSlotName ? { name: Name; select: ChainSelect<DshQuotaNoticeOwnerProps>; inject?: RootInject } : never)
+  );
+
+// Project only the common call surface of SlotCore.register overloads.
+// Entry metadata (including inject/select) is checked separately by slot name above.
+type Identity<Name extends DshSlotName = DshSlotName> =
+  | (Name extends RootListSlotName | 'settings.section.icon' | SessionListSlotName ? { name: Name; id: string } : never)
+  | (Name extends RootKeyedSlotName | SessionKeyedSlotName ? { name: Name; key: string } : never)
+  | (Name extends ChainSlotName ? { name: Name; select: ChainSelect<DshQuotaNoticeOwnerProps> } : never);
+export interface DshSlotRegistry<Name extends DshSlotName = DshSlotName> {
+  inject(name: Name, callback: () => Disposer): Disposer;
+  register(options: Identity<Name>, component: React.FC<never>): Disposer;
 }
-export interface DshClientContext {
-  inject(deps: string[], callback: (scope: { slots: DshSlotRegistry }) => Disposer): { dispose: Disposer };
+export interface DshClientContext<Name extends DshSlotName = DshSlotName> {
+  inject(deps: string[], callback: (scope: { slots: DshSlotRegistry<Name> }) => Disposer): { dispose: Disposer };
 }
 
-interface BridgeMeta {
-  readonly id: string;
-  readonly order?: number;
+export interface DshUiBridgeOptions {
   readonly locale?: string;
   readonly priority?: number;
   readonly messages?: Partial<UiMessages> | (() => Partial<UiMessages>);
   readonly theme?: UiThemeMode;
+}
+interface BridgeMeta extends DshUiBridgeOptions {
+  readonly id: string;
+  readonly order?: number;
 }
 interface ProviderSettingsBaseMeta extends BridgeMeta {
   readonly label: Label;
@@ -96,7 +254,34 @@ export type ProviderSettingsMeta =
       readonly rowKey?: undefined;
       readonly summary?: never;
     });
-export interface ComposerQuotaSlotMeta extends BridgeMeta {
+
+export interface ListSlotMeta extends BridgeMeta {
+  readonly label?: Label;
+  readonly inject?: RootInject;
+}
+export interface SessionListSlotMeta extends BridgeMeta {
   readonly label?: Label;
   readonly inject?: SessionInject;
 }
+export interface KeyedSlotMeta extends DshUiBridgeOptions {
+  readonly key: string;
+  readonly inject?: RootInject;
+}
+export interface SessionKeyedSlotMeta extends DshUiBridgeOptions {
+  readonly key: string;
+  readonly inject?: SessionInject;
+}
+export interface QuotaNoticeSlotMeta<Matched = unknown> extends DshUiBridgeOptions {
+  readonly select: ChainSelect<DshQuotaNoticeOwnerProps, Matched>;
+  readonly inject?: RootInject;
+}
+
+export interface ComposerQuotaSlotMeta extends SessionListSlotMeta {}
+export interface ComposerDockSlotMeta extends SessionListSlotMeta {}
+export interface TurnTailSlotMeta extends SessionListSlotMeta {}
+export interface AssistantActionSlotMeta extends SessionListSlotMeta {}
+export interface ModelMenuOptionSlotMeta extends SessionListSlotMeta {}
+export interface ModelMenuPaneSlotMeta extends SessionKeyedSlotMeta {}
+export interface ModelsProviderCardSlotMeta extends KeyedSlotMeta {}
+export interface ModelsFooterSlotMeta extends ListSlotMeta {}
+export interface PluginDetailSectionSlotMeta extends ListSlotMeta {}

@@ -1,30 +1,52 @@
 import type React from 'react';
 import { UiProvider } from '../../context/index.js';
 import type {
-  ComposerQuotaSlotMeta, Disposer, DshClientContext, DshComposerSlotProps,
-  DshPluginConfigViewProps, DshSettingsPageProps, DshSettingsSectionProps,
-  DshSlotRegistrationOptions, DshSlotRegistry, DshStandardSlotProps, ProviderSettingsMeta,
+  AssistantActionSlotMeta, ComposerDockSlotMeta, ComposerQuotaSlotMeta,
+  Disposer, DshAssistantActionSlotProps, DshClientContext,
+  DshComposerDockSlotProps, DshComposerSlotProps, DshModelMenuOptionsSlotProps,
+  DshModelMenuPaneSlotProps, DshModelsFooterSlotProps, DshModelsProviderCardSlotProps,
+  DshPluginConfigViewProps, DshPluginDetailSectionSlotProps, DshProviderSettingsSlotName,
+  DshQuotaNoticeSlotProps, DshSettingsPageProps, DshSettingsSectionProps,
+  DshSlotName, DshSlotRegistrationOptions, DshSlotRegistry, DshStandardSlotProps,
+  DshTurnTailSlotProps, DshUiBridgeOptions, KeyedSlotMeta, ListSlotMeta,
+  ModelMenuOptionSlotMeta, ModelMenuPaneSlotMeta, ModelsFooterSlotMeta,
+  ModelsProviderCardSlotMeta, PluginDetailSectionSlotMeta, ProviderSettingsMeta,
+  QuotaNoticeSlotMeta, SessionKeyedSlotMeta, SessionListSlotMeta, TurnTailSlotMeta,
 } from './types.js';
 
 export const SETTINGS_SECTION_SLOT = 'settings.section' as const;
 export const SETTINGS_SECTION_ICON_SLOT = 'settings.section.icon' as const;
 export const PLUGIN_BUNDLE_CONFIG_SLOT = 'plugins.bundle.config' as const;
 export const PLUGIN_ROW_CONFIG_SLOT = 'plugins.row.config' as const;
+export const PLUGIN_DETAIL_SECTION_SLOT = 'plugins.detail.section' as const;
+export const MODELS_PROVIDER_CARD_SLOT = 'settings.models.provider-card' as const;
+export const MODELS_FOOTER_SLOT = 'settings.models.footer' as const;
 export const COMPOSER_QUOTA_SLOT = 'conversation.input.right' as const;
+export const COMPOSER_DOCK_SLOT = 'conversation.composer.dock' as const;
+export const TURN_TAIL_SLOT = 'conversation.chat.turnTail' as const;
+export const ASSISTANT_ACTIONS_SLOT = 'conversation.chat.assistant-actions' as const;
+export const MODEL_MENU_OPTIONS_SLOT = 'conversation.input.model.options' as const;
+export const MODEL_MENU_PANE_SLOT = 'conversation.input.model.pane' as const;
+export const QUOTA_NOTICE_SLOT = 'shell.quota-notice' as const;
 
 // Cordis owns service lifetimes; slots.inject owns each declaration lifetime.
 // Never keep a mutable disposer shared by two generations of a declaration.
-function mount(ctx: DshClientContext, install: (add: (
-  options: DshSlotRegistrationOptions, component: React.FC<never>,
-) => void) => void): Disposer {
-  const fiber = ctx.inject(['slots', 'theme', 'uiResponsive'], ({ slots }: { slots: DshSlotRegistry }) => {
+function mount<Name extends DshSlotName>(
+  ctx: DshClientContext<Name>,
+  install: (add: (
+    options: DshSlotRegistrationOptions<Name>,
+    component: React.FC<never>,
+  ) => void) => void,
+): Disposer {
+  const fiber = ctx.inject(['slots', 'theme', 'uiResponsive'], ({ slots }: { slots: DshSlotRegistry<Name> }) => {
     const releases: Disposer[] = [];
     const cleanup = () => {
       for (const release of releases.splice(0).reverse()) release();
     };
     try {
       install((options, component) => {
-        releases.push(slots.inject(options.name, () => slots.register(options, component)));
+        const name = options.name as Name;
+        releases.push(slots.inject(name, () => slots.register(options as Parameters<typeof slots.register>[0], component)));
       });
     } catch (error) {
       cleanup();
@@ -36,7 +58,7 @@ function mount(ctx: DshClientContext, install: (add: (
 }
 
 function bridge<P extends DshStandardSlotProps>(
-  Component: React.ComponentType<P>, meta: ProviderSettingsMeta | ComposerQuotaSlotMeta, embedded: boolean,
+  Component: React.ComponentType<P>, meta: DshUiBridgeOptions, embedded: boolean,
 ): React.FC<P> {
   function BridgedSlotEntry(props: P) {
     const portal = props.useDocumentPortal();
@@ -56,16 +78,81 @@ function bridge<P extends DshStandardSlotProps>(
   return BridgedSlotEntry;
 }
 
+function registerListSlot<
+  Name extends 'settings.models.footer' | 'plugins.detail.section',
+  P extends DshStandardSlotProps,
+>(
+  ctx: DshClientContext<Name>,
+  name: Name,
+  meta: ListSlotMeta,
+  Component: React.ComponentType<P>,
+  embedded: boolean,
+): Disposer {
+  const { id, order, label, priority, locale, inject } = meta;
+  const Entry = bridge(Component, meta, embedded);
+  return mount(ctx, add => add({ name, id, order, label, priority, locale, inject } as DshSlotRegistrationOptions<Name>, Entry));
+}
+
+function registerSessionListSlot<
+  Name extends
+    | 'conversation.input.right'
+    | 'conversation.composer.dock'
+    | 'conversation.chat.turnTail'
+    | 'conversation.chat.assistant-actions'
+    | 'conversation.input.model.options',
+  P extends DshStandardSlotProps,
+>(
+  ctx: DshClientContext<Name>,
+  name: Name,
+  meta: SessionListSlotMeta,
+  Component: React.ComponentType<P>,
+  embedded: boolean,
+): Disposer {
+  const { id, order, label, priority, locale, inject } = meta;
+  const Entry = bridge(Component, meta, embedded);
+  return mount(ctx, add => add({ name, id, order, label, priority, locale, inject } as DshSlotRegistrationOptions<Name>, Entry));
+}
+
+function registerKeyedSlot<
+  Name extends 'settings.models.provider-card',
+  P extends DshStandardSlotProps,
+>(
+  ctx: DshClientContext<Name>,
+  name: Name,
+  meta: KeyedSlotMeta,
+  Component: React.ComponentType<P>,
+  embedded: boolean,
+): Disposer {
+  const { key, priority, locale, inject } = meta;
+  const Entry = bridge(Component, meta, embedded);
+  return mount(ctx, add => add({ name, key, priority, locale, inject } as DshSlotRegistrationOptions<Name>, Entry));
+}
+
+function registerSessionKeyedSlot<
+  Name extends 'conversation.input.model.pane',
+  P extends DshStandardSlotProps,
+>(
+  ctx: DshClientContext<Name>,
+  name: Name,
+  meta: SessionKeyedSlotMeta,
+  Component: React.ComponentType<P>,
+  embedded: boolean,
+): Disposer {
+  const { key, priority, locale, inject } = meta;
+  const Entry = bridge(Component, meta, embedded);
+  return mount(ctx, add => add({ name, key, priority, locale, inject } as DshSlotRegistrationOptions<Name>, Entry));
+}
+
 /** A settings-only component may require close; a shared page must handle both owner shapes. */
 export function registerProviderSettings(
-  ctx: DshClientContext, meta: ProviderSettingsMeta & { bundleKey?: never; rowKey?: never },
+  ctx: DshClientContext<DshProviderSettingsSlotName>, meta: ProviderSettingsMeta & { bundleKey?: never; rowKey?: never },
   Component: React.ComponentType<DshSettingsSectionProps>,
 ): Disposer;
 export function registerProviderSettings(
-  ctx: DshClientContext, meta: ProviderSettingsMeta, Component: React.ComponentType<DshSettingsPageProps>,
+  ctx: DshClientContext<DshProviderSettingsSlotName>, meta: ProviderSettingsMeta, Component: React.ComponentType<DshSettingsPageProps>,
 ): Disposer;
 export function registerProviderSettings(
-  ctx: DshClientContext, meta: ProviderSettingsMeta,
+  ctx: DshClientContext<DshProviderSettingsSlotName>, meta: ProviderSettingsMeta,
   Component: React.ComponentType<DshSettingsSectionProps> | React.ComponentType<DshSettingsPageProps>,
 ): Disposer {
   const { id, order, label, priority, locale, inject, icon: Icon } = meta;
@@ -74,7 +161,7 @@ export function registerProviderSettings(
   // Only the dual-seat overload reaches a config page. No synthetic close is provided.
   const Page = bridge(Component as React.ComponentType<DshSettingsPageProps>, meta, true);
   const Summary = meta.rowKey && meta.summary ? bridge(meta.summary, meta, true) : undefined;
-  return mount(ctx, add => {
+  return mount<DshProviderSettingsSlotName>(ctx, add => {
     add({ name: SETTINGS_SECTION_SLOT, id, order, label, ...common }, Section);
     if (Icon) add({ name: SETTINGS_SECTION_ICON_SLOT, id, priority },
       (props: React.ComponentProps<typeof Icon>) => <Icon {...props} />);
@@ -89,9 +176,81 @@ export function registerProviderSettings(
 
 /** Register a session-scoped control before the composer submit action. */
 export function registerComposerQuotaSlot<P extends DshComposerSlotProps>(
-  ctx: DshClientContext, meta: ComposerQuotaSlotMeta, Component: React.ComponentType<P>,
+  ctx: DshClientContext<'conversation.input.right'>, meta: ComposerQuotaSlotMeta, Component: React.ComponentType<P>,
 ): Disposer {
-  const { id, order, label, priority, locale, inject } = meta;
+  return registerSessionListSlot(ctx, COMPOSER_QUOTA_SLOT, meta, Component, false);
+}
+
+/** Register an ambient session-scoped entry below the composer card. Fixed overlays portal to body via UiProvider. */
+export function registerComposerDockSlot<P extends DshComposerDockSlotProps>(
+  ctx: DshClientContext<'conversation.composer.dock'>, meta: ComposerDockSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerSessionListSlot(ctx, COMPOSER_DOCK_SLOT, meta, Component, false);
+}
+
+/** Register a session-scoped contribution before a completed Turn's action row. Return null when empty. */
+export function registerTurnTailSlot<P extends DshTurnTailSlotProps>(
+  ctx: DshClientContext<'conversation.chat.turnTail'>, meta: TurnTailSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerSessionListSlot(ctx, TURN_TAIL_SLOT, meta, Component, false);
+}
+
+/** Register a session-scoped action button inside a finalized assistant message's action row. */
+export function registerAssistantActionSlot<P extends DshAssistantActionSlotProps>(
+  ctx: DshClientContext<'conversation.chat.assistant-actions'>, meta: AssistantActionSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerSessionListSlot(ctx, ASSISTANT_ACTIONS_SLOT, meta, Component, false);
+}
+
+/** Register a root-menu option inside the composer model picker. Render interactive items with menuitem/menuitemradio/switch roles. */
+export function registerModelMenuOptionSlot<P extends DshModelMenuOptionsSlotProps>(
+  ctx: DshClientContext<'conversation.input.model.options'>, meta: ModelMenuOptionSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerSessionListSlot(ctx, MODEL_MENU_OPTIONS_SLOT, meta, Component, false);
+}
+
+/** Register a keyed detail pane inside the composer model picker. */
+export function registerModelMenuPaneSlot<P extends DshModelMenuPaneSlotProps>(
+  ctx: DshClientContext<'conversation.input.model.pane'>, meta: ModelMenuPaneSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerSessionKeyedSlot(ctx, MODEL_MENU_PANE_SLOT, meta, Component, true);
+}
+
+/** Register an adapter extension inside native Settings -> Models provider cards, keyed by adapter namespace. */
+export function registerModelsProviderCardSlot<P extends DshModelsProviderCardSlotProps>(
+  ctx: DshClientContext<'settings.models.provider-card'>, meta: ModelsProviderCardSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerKeyedSlot(ctx, MODELS_PROVIDER_CARD_SLOT, meta, Component, true);
+}
+
+/** Register an extension section after the provider rows in Settings -> Models. */
+export function registerModelsFooterSlot<P extends DshModelsFooterSlotProps>(
+  ctx: DshClientContext<'settings.models.footer'>, meta: ModelsFooterSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerListSlot(ctx, MODELS_FOOTER_SLOT, meta, Component, true);
+}
+
+/** Register a detail section under plugin/bundle/official-item pages. Return null for unrelated subjects. */
+export function registerPluginDetailSectionSlot<P extends DshPluginDetailSectionSlotProps>(
+  ctx: DshClientContext<'plugins.detail.section'>, meta: PluginDetailSectionSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerListSlot(ctx, PLUGIN_DETAIL_SECTION_SLOT, meta, Component, true);
+}
+
+/** Register a chain handler on the frame-wide quota notice surface. */
+export function registerQuotaNoticeSlot<
+  Matched,
+  P extends DshQuotaNoticeSlotProps<Matched> = DshQuotaNoticeSlotProps<Matched>,
+>(
+  ctx: DshClientContext<'shell.quota-notice'>, meta: QuotaNoticeSlotMeta<Matched>, Component: React.ComponentType<P>,
+): Disposer {
+  const { select, priority, locale, inject } = meta;
   const Entry = bridge(Component, meta, false);
-  return mount(ctx, add => add({ name: COMPOSER_QUOTA_SLOT, id, order, label, priority, locale, inject }, Entry));
+  return mount<'shell.quota-notice'>(ctx, add => add({
+    name: QUOTA_NOTICE_SLOT,
+    select: select as (owner: Parameters<typeof select>[0]) => unknown | null,
+    priority,
+    locale,
+    inject,
+  }, Entry));
 }
