@@ -5,6 +5,7 @@ import { setImmediate as settle } from 'node:timers/promises';
 import { Context } from '@deepseek-ai/cordis';
 import { act, createElement as h, useSyncExternalStore } from 'react';
 import {
+  commitDshConfigForm,
   registerAssistantActionSlot,
   registerComposerDockSlot,
   registerComposerQuotaSlot,
@@ -22,7 +23,10 @@ import {
   registerQuotaNoticeSlot,
   registerTurnTailSlot,
 } from '../dist/adapters/dsh/index.js';
+import { useOptimisticSettings } from '../dist/core/index.js';
 import { useUi } from '../dist/context/index.js';
+import { Switch } from '../dist/primitives/basic/index.js';
+import { SettingsPage, SettingsRow } from '../dist/patterns/settings/index.js';
 import { ComposerQuotaPill, TurnUsageLine } from '../dist/patterns/quota/index.js';
 import { withDom } from './dom.mjs';
 
@@ -595,6 +599,115 @@ test('DSH Client: extended list, keyed, and chain slot helpers render and route 
       releaseOwner = undefined;
     } finally {
       for (const dispose of disposers.splice(0).reverse()) dispose();
+      releaseOwner?.();
+      await act(async () => { unmount?.(); });
+      await ctx.fiber.dispose();
+    }
+  });
+});
+
+test('DSH Client: useOptimisticSettings + commitDshConfigForm optimistic update, rollback, and retry over ConfigPageForm', async () => {
+  await withDom(async ({ win, document }) => {
+    const renderer = loadRenderer(win);
+    const ctx = new Context();
+    const app = document.createElement('main');
+    document.body.append(app);
+    document.body.setAttribute('data-dpui-motion', 'reduced');
+    let unmount;
+    let releaseOwner;
+    let dispose;
+    try {
+      const store = createConfigFormStore({ enabled: false, mode: 'auto' });
+
+      function OptimisticRowPage(props) {
+        const form = 'form' in props ? props.form : undefined;
+        const formState = useSyncExternalStore(store.subscribe, store.getSnapshot);
+        const liveForm = form ? { state: formState, mutate: form.mutate } : undefined;
+        const settings = useOptimisticSettings({
+          source: formState.value ?? { enabled: false, mode: 'auto' },
+          revision: formState.revision,
+          onCommit: (patch) => commitDshConfigForm(liveForm, patch),
+        });
+        const enabledError = settings.errorOf('enabled');
+        return h(
+          SettingsPage,
+          { readOnly: !formState.writable },
+          h(SettingsRow, {
+            title: 'Enable provider',
+            busy: settings.isPending('enabled'),
+            error: enabledError instanceof Error ? enabledError.message : enabledError ? String(enabledError) : undefined,
+            onRetry: () => { void settings.retry('enabled'); },
+            control: h(Switch, {
+              checked: settings.value.enabled,
+              'aria-label': 'Enable provider',
+              onChange: (next) => { void settings.setField('enabled', next); },
+            }),
+          }),
+        );
+      }
+
+      dispose = registerProviderSettings(ctx, { id: 'opt-sec', label: 'Optimistic', rowKey: 'opt-pkg#main' }, OptimisticRowPage);
+      ctx.provide('modules', { activeRecords: () => [], subscribeModules: () => () => {} });
+      ctx.plugin(renderer);
+      await settle();
+      const slots = ctx.slots;
+      const theme = source(makeThemeSnapshot('light', 1));
+      slots.provideRoot({ hooks: { theme }, props: { useMobile: () => false, useMediaQuery: () => false } });
+      const current = source({ ctx, key: 'S1', props: { sessionId: 'S1' }, hooks: {}, keyedHooks: {} });
+      slots.installScope('session', { current, bindingSource: () => current, renderArea: () => null });
+      ctx.provide('theme', { getTheme: theme.getSnapshot });
+      ctx.provide('uiResponsive', {});
+      await settle();
+
+      releaseOwner = slots.register({
+        name: 'root',
+        children: {
+          'settings.section': { kind: 'list', scope: 'root' },
+          'plugins.row.config': { kind: 'keyed', scope: 'root' },
+        },
+      }, ({ renderSlot }) => h('div', null,
+        renderSlot('plugins.row.config', { view: 'page', form: store.form }, { entryKey: 'opt-pkg#main' }),
+      ));
+
+      await act(async () => { unmount = ctx.uiRenderer.mount(app); });
+      const sw = () => app.querySelector('button[role="switch"]');
+      assert.equal(sw().getAttribute('aria-checked'), 'false');
+
+      // 1. Optimistic write succeeds immediately without a Save button
+      await act(async () => {
+        sw().click();
+        await settle();
+      });
+      assert.equal(sw().getAttribute('aria-checked'), 'true');
+      assert.equal(store.getSnapshot().revision, 2);
+      assert.equal(store.getSnapshot().value.enabled, true);
+      assert.equal(app.querySelector('[role="alert"]'), null);
+
+      // 2. Host failure rolls back only the failed switch and exposes inline alert + retry
+      store.failNextWith(new Error('network timeout'));
+      await act(async () => {
+        sw().click();
+        await settle();
+      });
+      assert.equal(sw().getAttribute('aria-checked'), 'true', 'failed toggle must roll back to confirmed true');
+      assert.equal(store.getSnapshot().revision, 2);
+      const alert = app.querySelector('[role="alert"]');
+      assert.ok(alert);
+      assert.match(alert.textContent, /network timeout/);
+
+      // 3. Clicking inline Retry replays the failed patch and clears the alert
+      const retryBtn = app.querySelector('.dp2-settings-row-retry');
+      assert.ok(retryBtn);
+      await act(async () => {
+        retryBtn.click();
+        await settle();
+      });
+      assert.equal(sw().getAttribute('aria-checked'), 'false');
+      assert.equal(store.getSnapshot().revision, 3);
+      assert.equal(store.getSnapshot().value.enabled, false);
+      assert.equal(app.querySelector('[role="alert"]'), null);
+    } finally {
+      dispose?.();
       releaseOwner?.();
       await act(async () => { unmount?.(); });
       await ctx.fiber.dispose();

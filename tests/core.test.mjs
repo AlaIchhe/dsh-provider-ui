@@ -24,6 +24,7 @@ import {
   pageZoomFactor,
   resolveOverlayPosition,
   useCommittedInput,
+  useOptimisticSettings,
   useSettingsDraft,
 } from '../dist/core/index.js';
 import { withDom } from './dom.mjs';
@@ -249,5 +250,136 @@ test('useSettingsDraft tracks dirty state, discard, and async save', async () =>
     });
     assert.deepEqual(saved, [{ enabled: false, url: 'https://b' }]);
     assert.equal(state.saving, false);
+  });
+});
+
+test('useOptimisticSettings applies updates immediately, coalesces rapid edits, isolates rollbacks, prevents snap-back flicker, and supports retry', async () => {
+  await withDom(async ({ root }) => {
+    let state;
+    const commits = [];
+    const gates = [];
+
+    function deferred() {
+      let resolve;
+      let reject;
+      const promise = new Promise((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+
+    function Harness({ source, revision }) {
+      state = useOptimisticSettings({
+        source,
+        revision,
+        onCommit: (patch, nextValue) => {
+          const gate = deferred();
+          commits.push({ patch, nextValue });
+          gates.push(gate);
+          return gate.promise;
+        },
+      });
+      return null;
+    }
+
+    let source = { enabled: false, mode: 'auto', url: 'https://a.example' };
+    let revision = 1;
+    const rerender = () => root.render(React.createElement(Harness, { source, revision }));
+
+    await act(async () => { rerender(); });
+    assert.equal(state.pending, false);
+    assert.equal(state.value.enabled, false);
+
+    // 1. Rapid toggling on the same key: first goes in flight, next two coalesce into one queued write
+    let p1, p2, p3;
+    await act(async () => {
+      p1 = state.setField('enabled', true);
+      p2 = state.setField('enabled', false);
+      p3 = state.setField('enabled', true);
+    });
+    assert.equal(state.value.enabled, true);
+    assert.equal(state.pending, true);
+    assert.equal(state.isPending('enabled'), true);
+    assert.equal(commits.length, 1);
+    assert.deepEqual(commits[0].patch, { enabled: true });
+
+    // Even if first write fails while superseded by coalesced gen 3, gen 3's optimistic value stays intact!
+    await act(async () => {
+      gates[0].resolve(false);
+      assert.equal(await p1, false);
+    });
+    assert.equal(state.value.enabled, true);
+    assert.equal(state.errorOf('enabled'), undefined);
+    assert.equal(commits.length, 2);
+    assert.deepEqual(commits[1].patch, { enabled: true });
+
+    // Coalesced write succeeds BEFORE source updates -> no snap-back flicker!
+    await act(async () => {
+      gates[1].resolve(true);
+      assert.deepEqual(await Promise.all([p2, p3]), [true, true]);
+    });
+    assert.equal(state.pending, false);
+    assert.equal(state.value.enabled, true, 'settled optimistic value must not snap back before source arrives');
+
+    // Host delivers normalized value at a newer revision -> Host truth wins
+    source = { ...source, enabled: true };
+    revision = 2;
+    await act(async () => { rerender(); });
+    assert.equal(state.value.enabled, true);
+
+    // 2. Field isolation: edit url (succeeds) and mode (fails -> rolls back ONLY mode)
+    let pUrl, pMode;
+    await act(async () => {
+      pUrl = state.setField('url', 'https://b.example/');
+      pMode = state.setField('mode', 'deep');
+    });
+    assert.equal(state.value.url, 'https://b.example/');
+    assert.equal(state.value.mode, 'deep');
+
+    await act(async () => {
+      gates[2].resolve(true);
+      assert.equal(await pUrl, true);
+    });
+    await act(async () => {
+      gates[3].reject(new Error('quota tier required'));
+      assert.equal(await pMode, false);
+    });
+
+    assert.equal(state.value.url, 'https://b.example/');
+    assert.equal(state.value.mode, 'auto', 'failed mode write must roll back to source');
+    assert.match(String(state.errorOf('mode')), /quota tier required/);
+    assert.equal(state.errorOf('url'), undefined);
+
+    // Host normalizes trailing slash on url at revision 3 -> settles to Host value
+    source = { ...source, url: 'https://b.example' };
+    revision = 3;
+    await act(async () => { rerender(); });
+    assert.equal(state.value.url, 'https://b.example');
+
+    // 3. Retry re-applies failed mode patch and clears error on success
+    let pRetry;
+    await act(async () => {
+      pRetry = state.retry('mode');
+    });
+    assert.equal(state.value.mode, 'deep');
+    assert.equal(state.errorOf('mode'), undefined);
+    await act(async () => {
+      gates[4].resolve(true);
+      assert.equal(await pRetry, true);
+    });
+    assert.equal(state.value.mode, 'deep');
+    assert.equal(state.errorOf('mode'), undefined);
+
+    // 4. Unmounting while a write is in flight resolves cleanly without errors
+    let pUnmount;
+    await act(async () => {
+      pUnmount = state.setField('mode', 'fast');
+    });
+    await act(async () => {
+      root.unmount();
+    });
+    gates[5].resolve(true);
+    assert.equal(await pUnmount, true);
   });
 });

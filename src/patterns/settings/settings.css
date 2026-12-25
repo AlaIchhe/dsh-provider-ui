@@ -207,6 +207,53 @@
   color: var(--dpui-warning);
 }
 
+.dp2-settings-row-note[data-tone="error"] {
+  color: var(--dpui-error);
+}
+
+.dp2-settings-row-error {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: var(--dpui-error);
+  font-size: var(--dpui-fs-xs);
+  line-height: 18px;
+}
+
+.dp2-settings-row-error-text {
+  min-width: 0;
+}
+
+.dp2-settings-row-retry {
+  flex: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--dpui-accent);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition: opacity var(--dpui-dur-feedback) var(--dpui-ease);
+}
+
+@media (hover: hover) {
+  .dp2-settings-row-retry:hover:not(:disabled) {
+    opacity: 0.8;
+  }
+}
+
+.dp2-settings-row-retry:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.dp2-settings-row[data-busy="true"] .dp2-settings-row-control {
+  cursor: progress;
+}
+
 .dp2-settings-row-control {
   flex: none;
   display: flex;

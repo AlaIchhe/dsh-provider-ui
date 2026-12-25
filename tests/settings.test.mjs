@@ -43,6 +43,11 @@ test('SettingsPage renders native row hierarchy, variants, and readOnly fieldset
           note: 'Applies after restart',
           noteTone: 'warn',
         }),
+        React.createElement(SettingsRow, {
+          title: 'Error note row',
+          note: 'Invalid endpoint',
+          noteTone: 'error',
+        }),
       ),
     ),
   );
@@ -55,7 +60,59 @@ test('SettingsPage renders native row hierarchy, variants, and readOnly fieldset
   assert.match(html, /dp2-settings-row-note" data-tone="muted"/);
   assert.match(html, /dp2-settings-row-note" data-tone="accent"/);
   assert.match(html, /dp2-settings-row-note" data-tone="warn"/);
+  assert.match(html, /dp2-settings-row-note" data-tone="error"/);
   assert.match(html, /dp2-settings-fieldset[^>]*disabled/);
+});
+
+test('SettingsRow supports optimistic busy state, inline alert error, and localized retry action', async () => {
+  await withDom(async ({ container, root }) => {
+    let retried = 0;
+    const render = (props) =>
+      React.createElement(
+        UiProvider,
+        { messages: { retry: '重试' } },
+        React.createElement(SettingsRow, {
+          title: 'Auto routing',
+          control: React.createElement('button', { type: 'button' }, 'On'),
+          ...props,
+        }),
+      );
+
+    await act(async () => {
+      root.render(render({ busy: true }));
+    });
+    const row = container.querySelector('.dp2-settings-row');
+    assert.equal(row.getAttribute('data-busy'), 'true');
+    assert.equal(container.querySelector('.dp2-settings-row-control').getAttribute('aria-busy'), 'true');
+    assert.equal(container.querySelector('.dp2-settings-row-error'), null);
+
+    await act(async () => {
+      root.render(render({
+        busy: false,
+        error: 'Save failed: version conflict',
+        onRetry: () => { retried += 1; },
+      }));
+    });
+    assert.equal(row.getAttribute('data-error'), 'true');
+    const alert = container.querySelector('[role="alert"]');
+    assert.ok(alert);
+    assert.match(alert.textContent, /Save failed: version conflict/);
+    const retryBtn = container.querySelector('.dp2-settings-row-retry');
+    assert.equal(retryBtn.textContent, '重试');
+    assert.equal(retryBtn.disabled, false);
+
+    await act(async () => { retryBtn.click(); });
+    assert.equal(retried, 1);
+
+    await act(async () => {
+      root.render(render({
+        busy: true,
+        error: 'Save failed: version conflict',
+        onRetry: () => { retried += 1; },
+      }));
+    });
+    assert.equal(container.querySelector('.dp2-settings-row-retry').disabled, true);
+  });
 });
 
 test('SettingsTabs supports keyboard navigation, directional switching, and keepMounted', async () => {

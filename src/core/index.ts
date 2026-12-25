@@ -42,6 +42,12 @@ export {
   type UseCommittedInputOptions,
 } from './hooks/useCommittedInput.js';
 export {
+  useOptimisticSettings,
+  type OptimisticCommitResult,
+  type OptimisticSettingsState,
+  type UseOptimisticSettingsOptions,
+} from './hooks/useOptimisticSettings.js';
+export {
   useSettingsDraft,
   type SettingsDraftState,
   type UseSettingsDraftOptions,

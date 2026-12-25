@@ -22,6 +22,7 @@ import {
   SETTINGS_SECTION_SLOT,
   TURN_TAIL_DATA_KEY,
   TURN_TAIL_SLOT,
+  commitDshConfigForm,
   readTurnTailData,
   registerAssistantActionSlot,
   registerComposerDockSlot,
@@ -39,6 +40,7 @@ import {
   registerProviderSettings,
   registerQuotaNoticeSlot,
   registerTurnTailSlot,
+  toDshSettingsPathOps,
 } from '../dist/adapters/dsh/index.js';
 import { useUi } from '../dist/context/index.js';
 import { withDom } from './dom.mjs';
@@ -568,4 +570,48 @@ test('readTurnTailData reads built-in turn-tail data safely without Conversation
   assert.deepEqual(seenKeys, ['turn-tail']);
   assert.equal(readTurnTailData({ ...turn, data: { get: () => undefined, source: turn.data.source } }), undefined);
   assert.equal(readTurnTailData({ ...turn, data: undefined }), undefined);
+});
+
+test('toDshSettingsPathOps and commitDshConfigForm map patches to DSH path ops and respect writable/revision', async () => {
+  assert.deepEqual(
+    toDshSettingsPathOps({ enabled: true, customUrl: undefined }, { prefix: ['provider'] }),
+    [
+      { op: 'set', path: ['provider', 'enabled'], value: true },
+      { op: 'unset', path: ['provider', 'customUrl'] },
+    ],
+  );
+
+  assert.equal(await commitDshConfigForm(undefined, { enabled: true }), false);
+  assert.equal(
+    await commitDshConfigForm(
+      {
+        state: { status: 'ready', value: { enabled: false }, base: {}, user: {}, revision: 3, writable: false },
+        mutate: async () => { throw new Error('must not call mutate when read-only'); },
+      },
+      { enabled: true },
+    ),
+    false,
+  );
+
+  const calls = [];
+  const form = {
+    state: { status: 'ready', value: { enabled: false, customUrl: 'https://a' }, base: {}, user: {}, revision: 7, writable: true },
+    mutate: async (ops, expectedRevision) => {
+      calls.push({ ops, expectedRevision });
+      return true;
+    },
+  };
+  assert.equal(await commitDshConfigForm(form, {}), true);
+  assert.equal(calls.length, 0);
+
+  assert.equal(await commitDshConfigForm(form, { enabled: true, customUrl: undefined }), true);
+  assert.deepEqual(calls, [
+    {
+      ops: [
+        { op: 'set', path: ['enabled'], value: true },
+        { op: 'unset', path: ['customUrl'] },
+      ],
+      expectedRevision: 7,
+    },
+  ]);
 });

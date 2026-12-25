@@ -14,6 +14,7 @@ export interface UiMessages {
   readonly unsavedChanges: string;
   readonly refresh: string;
   readonly refreshing: string;
+  readonly retry: string;
   readonly searchModels: string;
   readonly noModels: string;
   readonly noMatches: string;
@@ -40,6 +41,7 @@ export const DEFAULT_UI_MESSAGES: UiMessages = {
   unsavedChanges: 'Unsaved changes',
   refresh: 'Refresh',
   refreshing: 'Refreshing…',
+  retry: 'Retry',
   searchModels: 'Filter models…',
   noModels: 'No models available',
   noMatches: 'No matching models',

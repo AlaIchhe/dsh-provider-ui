@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useUi } from '../../context/index.js';
 
 export interface SettingsRowProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
   readonly title: React.ReactNode;
@@ -8,8 +9,16 @@ export interface SettingsRowProps extends Omit<React.HTMLAttributes<HTMLDivEleme
   readonly lead?: React.ReactNode;
   readonly children?: React.ReactNode;
   readonly note?: React.ReactNode;
-  /** Tone for `note`: `'muted'` (default), `'accent'` (ownership/availability status), or `'warn'`. */
-  readonly noteTone?: 'muted' | 'accent' | 'warn';
+  /** Tone for `note`: `'muted'` (default), `'accent'`, `'warn'`, or `'error'`. */
+  readonly noteTone?: 'muted' | 'accent' | 'warn' | 'error';
+  /** Marks an in-flight optimistic write for this row without locking unrelated rows. */
+  readonly busy?: boolean;
+  /** Inline error shown below this row when an optimistic write is rejected or fails. */
+  readonly error?: React.ReactNode;
+  /** Optional inline retry action paired with `error`. */
+  readonly onRetry?: () => void;
+  /** Custom label for the inline retry button (defaults to `UiMessages.retry`). */
+  readonly retryLabel?: React.ReactNode;
   readonly sub?: boolean;
   readonly nested?: boolean;
   readonly disabled?: boolean;
@@ -27,6 +36,10 @@ export function SettingsRow({
   children,
   note,
   noteTone = 'muted',
+  busy = false,
+  error,
+  onRetry,
+  retryLabel,
   sub = false,
   nested = false,
   disabled = false,
@@ -35,7 +48,9 @@ export function SettingsRow({
   className,
   ...rest
 }: SettingsRowProps) {
+  const { messages } = useUi();
   const content = control ?? children;
+  const hasError = error !== undefined && error !== null && error !== false;
   const classes = ['dp2-settings-row', className].filter(Boolean).join(' ');
   return (
     <div
@@ -45,6 +60,8 @@ export function SettingsRow({
       data-sub={sub ? 'true' : undefined}
       data-nested={nested ? 'true' : undefined}
       data-disabled={disabled ? 'true' : undefined}
+      data-busy={busy ? 'true' : undefined}
+      data-error={hasError ? 'true' : undefined}
       {...rest}
     >
       <div className="dp2-settings-row-text">
@@ -61,8 +78,27 @@ export function SettingsRow({
             {note}
           </div>
         ) : null}
+        {hasError ? (
+          <div className="dp2-settings-row-error" role="alert">
+            <span className="dp2-settings-row-error-text">{error}</span>
+            {onRetry ? (
+              <button
+                type="button"
+                className="dp2-settings-row-retry"
+                disabled={disabled || busy}
+                onClick={onRetry}
+              >
+                {retryLabel ?? messages.retry}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      {content !== undefined ? <div className="dp2-settings-row-control">{content}</div> : null}
+      {content !== undefined ? (
+        <div className="dp2-settings-row-control" aria-busy={busy ? 'true' : undefined}>
+          {content}
+        </div>
+      ) : null}
     </div>
   );
 }

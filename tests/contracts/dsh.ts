@@ -17,6 +17,7 @@ import type { ConfigPageForm } from '@deepseek-ai/dsh-client-ui-plugin-manager/c
 import type { PropsRuntime, SlotMap, InjectParams } from '@deepseek-ai/dsh-client-ui-slots/client';
 import type { SettingsPathOpView } from '@deepseek-ai/dsh-api-remotes/client';
 import {
+  commitDshConfigForm,
   readTurnTailData,
   registerAssistantActionSlot, registerComposerDockSlot, registerComposerQuotaSlot,
   registerComposerTopDockSlot, registerModelMenuOptionSlot, registerModelMenuPaneSlot,
@@ -148,7 +149,9 @@ registerProviderSettings(ctx, { ...meta, rowKey: 'pkg#row' }, (props: DshSetting
   else if (props.form) {
     const { state, mutate } = props.form;
     const accepted: Promise<boolean> = mutate([{ op: 'unset', path: ['field'] }], state.revision);
+    const committed: Promise<boolean> = commitDshConfigForm(props.form, { field: true, removed: undefined });
     void accepted;
+    void committed;
     // @ts-expect-error The host does not accept a partial object as a mutation.
     mutate({ field: true }, 1);
   }

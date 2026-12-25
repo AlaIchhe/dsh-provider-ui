@@ -47,13 +47,13 @@ npm install dsh-provider-ui
 | 子路径 | 内容 |
 | --- | --- |
 | `dsh-provider-ui` | 全量公共导出 |
-| `dsh-provider-ui/dsh` | `registerProviderSettings`、`registerComposerQuotaSlot`、`registerComposerTopDockSlot`、`registerComposerDockSlot`、`registerTurnTailSlot`、`registerAssistantActionSlot`、`registerModelMenuOptionSlot`、`registerModelMenuPaneSlot`、`registerModelsProviderCardSlot`、`registerModelsFooterSlot`、`registerPluginDetailSectionSlot`、`registerPluginBundleSettingsSlot`、`registerPluginBundleActivationSlot`、`registerPluginDetailBadgeSlot`、`registerPluginDetailActionsSlot`、`registerQuotaNoticeSlot`、DSH 0.3.x/0.4.x 插槽常量与便携服务类型 |
+| `dsh-provider-ui/dsh` | `registerProviderSettings`、`commitDshConfigForm`、`toDshSettingsPathOps`、`registerComposerQuotaSlot`、`registerComposerTopDockSlot`、`registerComposerDockSlot`、`registerTurnTailSlot`、`registerAssistantActionSlot`、`registerModelMenuOptionSlot`、`registerModelMenuPaneSlot`、`registerModelsProviderCardSlot`、`registerModelsFooterSlot`、`registerPluginDetailSectionSlot`、`registerPluginBundleSettingsSlot`、`registerPluginBundleActivationSlot`、`registerPluginDetailBadgeSlot`、`registerPluginDetailActionsSlot`、`registerQuotaNoticeSlot`、DSH 0.3.x/0.4.x 插槽常量与便携服务类型 |
 | `dsh-provider-ui/context` | `UiProvider`、`UiRoot`、`useUi` |
 | `dsh-provider-ui/settings` | `SettingsPage`、`SettingsTabs`、`SettingsGroup`、`SettingsRow`、`PreviewCards`、`DirtyBar` |
 | `dsh-provider-ui/models` | `ModelList` |
 | `dsh-provider-ui/quota` | `QuotaProgressBar`、`SegmentedQuotaBar`、`ComposerQuotaPill`、`TurnUsageLine`、`resolveQuotaTone` |
 | `dsh-provider-ui/primitives` | 全部基础原语、分段导航原语、`Popover` / `PopoverItem` / `PopoverDivider` / `Modal` |
-| `dsh-provider-ui/core` | Token 常量、`mountProviderUiStyles`、`motionMs`、浮层定位与缩放、`useSettingsDraft`、`useCommittedInput`、`useStableScrollerGutter` |
+| `dsh-provider-ui/core` | Token 常量、`mountProviderUiStyles`、`motionMs`、浮层定位与缩放、`useOptimisticSettings`、`useCommittedInput`、`useSettingsDraft`、`useStableScrollerGutter` |
 | `dsh-provider-ui/styles.css` | 预构建的 `@layer dpui` 静态样式表 |
 
 > **样式自动挂载说明**：`UiRoot`（已被 `SettingsPage` 和 `ComposerQuotaPill` 内部自动包裹）会在 `useInsertionEffect` 中通过 `mountProviderUiStyles()` 自动向文档注入并引用计数 `@layer dpui` 样式表，**通常不需要手动导入 CSS**。仅当你的构建管线需要显式静态抽离样式时，才需 `import 'dsh-provider-ui/styles.css'`。
@@ -77,15 +77,21 @@ npm install dsh-provider-ui
 - **同时作为插件管理配置页复用**（传了 `bundleKey` 或 `rowKey`）：组件**必须**接收联合类型 `DshSettingsPageProps`（即 `DshSettingsSectionProps | (DshPluginConfigViewProps & { view: 'page' })`）。在内嵌视图下宿主不提供 `close`，可通过 `useUi().close` 或 `'close' in props` 判空后调用。
 - **`summary` 仅配合 `rowKey` 生效**：类型系统已强制约束，未提供 `rowKey` 时不可传 `summary`。
 
-#### 完整接入示例
+#### 交互模式选型：乐观即时更新（推荐）vs 显式保存
+
+为与 DSH 原生设置页（通用设置、外观、辅助模型）保持一致的零阻力体验，请按配置生效语义选择持久化模式：
+
+| 场景 | 推荐方案 | 适用控件 |
+| --- | --- | --- |
+| 独立偏好项（改完即生效，无需底部保存栏） | **`useOptimisticSettings` + `commitDshConfigForm` + `SettingsRow`（`busy` / `error` / `onRetry`）** | `Switch`、`SegmentedControl`、`Select`、`PreviewCards`、`ModelList` 启停开关、经 `useCommittedInput` 失焦/回车提交的独立文本项 |
+| 联动多字段原子生效 / 密钥凭证 / 高代价操作 | **`useSettingsDraft` + `DirtyBar`（或 `Modal`）** | 同时修改 `baseUrl` + `apiKey` + `protocol` 的连接配置卡片、新增自定义 Provider、批量导入/重置 |
+
+#### 完整接入示例（推荐：乐观即时更新）
 
 ```tsx
 import {
   Button,
-  DirtyBar,
   ModelList,
-  Notice,
-  SecretInput,
   SegmentedControl,
   SettingsGroup,
   SettingsPage,
@@ -94,9 +100,10 @@ import {
   StatusDot,
   Switch,
   TextInput,
+  commitDshConfigForm,
   registerProviderSettings,
   useCommittedInput,
-  useSettingsDraft,
+  useOptimisticSettings,
   type DshClientContext,
   type DshPluginConfigViewProps,
   type DshSettingsPageProps,
@@ -105,10 +112,21 @@ import {
 
 interface MyProviderConfig {
   enabled: boolean;
-  apiKey: string;
   baseUrl: string;
   routeMode: 'auto' | 'fast' | 'quality';
   enabledModels: string[];
+}
+
+const DEFAULT_CONFIG: MyProviderConfig = {
+  enabled: true,
+  baseUrl: 'https://api.example.com/v1',
+  routeMode: 'auto',
+  enabledModels: ['example-pro'],
+};
+
+function formatErr(error: unknown): string | undefined {
+  if (!error) return undefined;
+  return error instanceof Error ? error.message : String(error);
 }
 
 function ProviderIcon({ size, active }: DshSettingsSectionIconProps) {
@@ -129,34 +147,33 @@ function ProviderRowSummary(_props: DshPluginConfigViewProps & { view: 'summary'
 }
 
 function ProviderSettingsView(props: DshSettingsPageProps) {
-  // 若来自 plugins.*.config，可从 props.form 读取宿主配置表单状态与只读标记
-  const writable = 'form' in props && props.form ? props.form.state.writable : true;
+  const form = 'form' in props ? props.form : undefined;
+  const writable = form ? form.state.writable : true;
+  const source: MyProviderConfig = {
+    ...DEFAULT_CONFIG,
+    ...(form?.state.value as Partial<MyProviderConfig> | undefined),
+  };
 
-  // 示例：接入草稿状态管理（实际项目中 source 来自你的 RPC / store / props.form）
-  const { draft, dirty, saving, error, patch, save, discard } = useSettingsDraft<MyProviderConfig>({
-    source: {
-      enabled: true,
-      apiKey: '',
-      baseUrl: 'https://api.example.com/v1',
-      routeMode: 'auto',
-      enabledModels: ['example-pro'],
-    },
-    onSave: async (next) => {
-      // 调用你的后端持久化接口或 props.form.mutate(...)
-      void next;
-    },
+  // 乐观即时更新：点击立刻响应，按手势顺序串行提交，失败仅回滚对应行并支持行内重试
+  const settings = useOptimisticSettings<MyProviderConfig>({
+    source,
+    revision: form?.state.revision,
+    onCommit: (patch) =>
+      form ? commitDshConfigForm(form, patch) : Promise.resolve(true) /* 或调用自定义 RPC */,
   });
 
-  // CJK 输入法安全绑定：组合输入期间不被外部刷新打断，Enter/失焦提交，Esc 回滚
+  // CJK 输入法安全绑定：组合输入期间不发请求，Enter/失焦触发乐观提交，失败自动回滚回已确认值
   const baseUrlInput = useCommittedInput({
-    value: draft.baseUrl,
-    onCommit: (next) => patch({ baseUrl: next }),
+    value: settings.value.baseUrl,
+    onCommit: (baseUrl) => {
+      void settings.setField('baseUrl', baseUrl);
+    },
   });
 
   return (
     <SettingsPage
       title="My Provider"
-      description="配置接口凭证、路由策略与可用模型"
+      description="配置路由策略与可用模型（更改即时生效）"
       readOnly={!writable}
       actions={
         <Button size="sm" onClick={() => {/* 测试连通性 */}}>
@@ -164,36 +181,23 @@ function ProviderSettingsView(props: DshSettingsPageProps) {
         </Button>
       }
     >
-      {error ? <Notice kind="error">保存失败：{String(error)}</Notice> : null}
-
       <SettingsTabs
-        defaultValue="general"
         tabs={[
           {
-            value: 'general',
+            id: 'general',
             label: '常规配置',
             content: (
-              <SettingsGroup title="连接与鉴权">
+              <SettingsGroup title="连接与路由">
                 <SettingsRow
                   title="启用此 Provider"
                   description="关闭后将不再向对话界面暴露该服务商的模型"
+                  busy={settings.isPending('enabled')}
+                  error={formatErr(settings.errorOf('enabled'))}
+                  onRetry={() => { void settings.retry('enabled'); }}
                   control={
                     <Switch
-                      checked={draft.enabled}
-                      onChange={(enabled) => patch({ enabled })}
-                    />
-                  }
-                />
-                <SettingsRow
-                  sub
-                  title="API Key"
-                  description="用于鉴权的密钥，默认脱敏显示"
-                  controlWidth="wide"
-                  control={
-                    <SecretInput
-                      value={draft.apiKey}
-                      onChange={(e) => patch({ apiKey: e.target.value })}
-                      placeholder="sk-..."
+                      checked={settings.value.enabled}
+                      onChange={(enabled) => { void settings.setField('enabled', enabled); }}
                     />
                   }
                 />
@@ -202,16 +206,24 @@ function ProviderSettingsView(props: DshSettingsPageProps) {
                   title="接口地址"
                   note="留空时使用默认官方端点"
                   noteTone="muted"
+                  disabled={!settings.value.enabled}
+                  busy={settings.isPending('baseUrl')}
+                  error={formatErr(settings.errorOf('baseUrl'))}
+                  onRetry={() => { void settings.retry('baseUrl'); }}
                   controlWidth="wide"
                   control={<TextInput {...baseUrlInput.inputProps} />}
                 />
                 <SettingsRow
                   title="路由模式"
+                  busy={settings.isPending('routeMode')}
+                  error={formatErr(settings.errorOf('routeMode'))}
+                  onRetry={() => { void settings.retry('routeMode'); }}
                   controlWidth="wide"
                   control={
                     <SegmentedControl
-                      value={draft.routeMode}
-                      onChange={(routeMode) => patch({ routeMode })}
+                      ariaLabel="路由模式"
+                      value={settings.value.routeMode}
+                      onChange={(routeMode) => { void settings.setField('routeMode', routeMode); }}
                       options={[
                         { value: 'auto', label: '自动' },
                         { value: 'fast', label: '低延迟' },
@@ -224,7 +236,7 @@ function ProviderSettingsView(props: DshSettingsPageProps) {
             ),
           },
           {
-            value: 'models',
+            id: 'models',
             label: '模型目录',
             content: (
               <ModelList
@@ -243,24 +255,25 @@ function ProviderSettingsView(props: DshSettingsPageProps) {
                     tags: ['低延迟'],
                   },
                 ]}
-                enabledIds={draft.enabledModels}
+                enabledIds={settings.value.enabledModels}
                 onToggle={(id, enabled) => {
-                  const set = new Set(draft.enabledModels);
+                  const set = new Set(settings.value.enabledModels);
                   if (enabled) set.add(id);
                   else set.delete(id);
-                  patch({ enabledModels: Array.from(set) });
+                  void settings.setField('enabledModels', Array.from(set));
+                }}
+                onBatchToggle={(ids, enabled) => {
+                  const set = new Set(settings.value.enabledModels);
+                  for (const id of ids) {
+                    if (enabled) set.add(id);
+                    else set.delete(id);
+                  }
+                  void settings.setField('enabledModels', Array.from(set));
                 }}
               />
             ),
           },
         ]}
-      />
-
-      <DirtyBar
-        dirty={dirty}
-        saving={saving}
-        onSave={() => void save()}
-        onDiscard={discard}
       />
     </SettingsPage>
   );
@@ -278,10 +291,7 @@ export function apply(ctx: DshClientContext) {
       rowKey: 'dsh-my-provider#main',
       summary: ProviderRowSummary,
       messages: {
-        save: '保存更改',
-        discard: '放弃',
-        saving: '保存中…',
-        unsavedChanges: '有未保存的更改',
+        retry: '重试',
         showSecret: '显示',
         hideSecret: '隐藏',
         searchModels: '搜索模型…',
@@ -291,6 +301,8 @@ export function apply(ctx: DshClientContext) {
   );
 }
 ```
+
+> **何时使用 `useSettingsDraft` + `DirtyBar`**：若某块表单包含密钥凭证（`SecretInput`）或需要多字段同时校验后一次性原子提交，请将草稿边界收敛到该分组/弹窗内，使用 `useSettingsDraft` 配合 `DirtyBar`（或确认按钮）显式保存，而不必让整页所有开关都依赖底部保存栏。
 
 > **生命周期说明**：`registerProviderSettings` 与 `registerComposerQuotaSlot` 均内部使用 `ctx.inject(['slots', 'theme', 'uiResponsive'], ...)` 和 `slots.inject(...)`，自动处理热重载与卸载清理；返回值是标准的 `Disposer`（`() => void`），可直接保存或在插件停用时调用。
 

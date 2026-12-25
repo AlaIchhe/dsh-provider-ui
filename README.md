@@ -31,13 +31,13 @@ Peer dependency: `react ^19.3.1`.
 | Import Path | Contents |
 |---|---|
 | `dsh-provider-ui` | Full public API |
-| `dsh-provider-ui/core` | Tokens, `mountProviderUiStyles`, `motionMs`, overlay positioning & zoom, `useCommittedInput`, `useSettingsDraft` |
+| `dsh-provider-ui/core` | Tokens, `mountProviderUiStyles`, `motionMs`, overlay positioning & zoom, `useOptimisticSettings`, `useCommittedInput`, `useSettingsDraft` |
 | `dsh-provider-ui/context` | `UiProvider`, `UiRoot`, `useUi` |
 | `dsh-provider-ui/primitives` | `Button`, `ConfirmButton`, `Switch`, `TextInput`, `SecretInput`, `Textarea`, `Select`, `Field`, `Tag`, `Chip`, `StatusDot`, `Notice`, `CodeBlock`, `KeyValueRow`, `Stack`, `Row`, `Grid`, `Card`, `SegmentGroup`, `SegmentedControl`, `Popover`, `PopoverItem`, `PopoverDivider`, `Modal` |
 | `dsh-provider-ui/settings` | `SettingsPage`, `SettingsTabs`, `SettingsGroup`, `SettingsRow`, `PreviewCards`, `DirtyBar` |
 | `dsh-provider-ui/models` | `ModelList` |
 | `dsh-provider-ui/quota` | `QuotaProgressBar`, `SegmentedQuotaBar`, `ComposerQuotaPill`, `TurnUsageLine`, `resolveQuotaTone` |
-| `dsh-provider-ui/dsh` | `registerProviderSettings`, `registerComposerQuotaSlot`, `registerComposerTopDockSlot`, `registerComposerDockSlot`, `registerTurnTailSlot`, `registerAssistantActionSlot`, `registerModelMenuOptionSlot`, `registerModelMenuPaneSlot`, `registerModelsProviderCardSlot`, `registerModelsFooterSlot`, `registerPluginDetailSectionSlot`, `registerPluginBundleSettingsSlot`, `registerPluginBundleActivationSlot`, `registerPluginDetailBadgeSlot`, `registerPluginDetailActionsSlot`, `registerQuotaNoticeSlot`, DSH 0.3.x/0.4.x slot constants & portable service types (`DshPluginChangesService`, `DshPluginNavigationService`) |
+| `dsh-provider-ui/dsh` | `registerProviderSettings`, `commitDshConfigForm`, `toDshSettingsPathOps`, `registerComposerQuotaSlot`, `registerComposerTopDockSlot`, `registerComposerDockSlot`, `registerTurnTailSlot`, `registerAssistantActionSlot`, `registerModelMenuOptionSlot`, `registerModelMenuPaneSlot`, `registerModelsProviderCardSlot`, `registerModelsFooterSlot`, `registerPluginDetailSectionSlot`, `registerPluginBundleSettingsSlot`, `registerPluginBundleActivationSlot`, `registerPluginDetailBadgeSlot`, `registerPluginDetailActionsSlot`, `registerQuotaNoticeSlot`, DSH 0.3.x/0.4.x slot constants & portable service types (`DshPluginChangesService`, `DshPluginNavigationService`) |
 | `dsh-provider-ui/styles.css` | Pre-built `@layer dpui` stylesheet (also auto-mounted by `UiRoot`) |
 
 ## Quick Start
@@ -48,32 +48,64 @@ Peer dependency: `react ^19.3.1`.
 - `plugins.bundle.config` (`bundleKey`) renders only `view: 'page'`.
 - `plugins.row.config` (`rowKey`) renders `view: 'page'` and optionally `view: 'summary'` (so `summary` requires `rowKey`).
 - A component shared across `settings.section` and plugin config pages accepts `DshSettingsPageProps`.
+- **Optimistic immediate updates by default**: prefer `useOptimisticSettings` (+ `useCommittedInput` for text fields and `commitDshConfigForm` for DSH `props.form`) so toggles, segmented controls, and model switches take effect immediately with gesture-order serialization, per-field rollback, and inline retry—matching native DSH settings. Reserve `useSettingsDraft` + `DirtyBar` for multi-field atomic forms (such as entering an API key alongside a custom endpoint).
 
 ```tsx
 import {
-  DirtyBar,
   ModelList,
-  SecretInput,
   SegmentedControl,
   SettingsGroup,
   SettingsPage,
   SettingsRow,
   SettingsTabs,
   Switch,
+  TextInput,
+  commitDshConfigForm,
   registerProviderSettings,
-  useSettingsDraft,
+  useCommittedInput,
+  useOptimisticSettings,
   type DshClientContext,
   type DshSettingsPageProps,
 } from 'dsh-provider-ui';
 
-function ProviderSettingsPage(_props: DshSettingsPageProps) {
-  const { draft, dirty, saving, patch, save, discard } = useSettingsDraft({
-    source: { enabled: true, apiKey: '', mode: 'balanced' as const },
-    onSave: async (next) => { /* persist */ },
+interface MyProviderConfig {
+  enabled: boolean;
+  baseUrl: string;
+  mode: 'fast' | 'balanced' | 'deep';
+  enabledModels: string[];
+}
+
+const DEFAULTS: MyProviderConfig = {
+  enabled: true,
+  baseUrl: 'https://api.example.com/v1',
+  mode: 'balanced',
+  enabledModels: ['model-pro'],
+};
+
+function formatError(err: unknown): string | undefined {
+  if (!err) return undefined;
+  return err instanceof Error ? err.message : String(err);
+}
+
+function ProviderSettingsPage(props: DshSettingsPageProps) {
+  const form = 'form' in props ? props.form : undefined;
+  const settings = useOptimisticSettings<MyProviderConfig>({
+    source: { ...DEFAULTS, ...(form?.state.value as Partial<MyProviderConfig> | undefined) },
+    revision: form?.state.revision,
+    onCommit: (patch) =>
+      form ? commitDshConfigForm(form, patch) : Promise.resolve(true) /* or custom RPC */,
+  });
+  const baseUrlInput = useCommittedInput({
+    value: settings.value.baseUrl,
+    onCommit: (baseUrl) => { void settings.setField('baseUrl', baseUrl); },
   });
 
   return (
-    <SettingsPage title="My Provider" description="Credentials and routing preferences">
+    <SettingsPage
+      title="My Provider"
+      description="Instant-save routing and model preferences"
+      readOnly={form ? !form.state.writable : false}
+    >
       <SettingsTabs
         tabs={[
           {
@@ -84,34 +116,39 @@ function ProviderSettingsPage(_props: DshSettingsPageProps) {
                 <SettingsRow
                   title="Enable provider"
                   description="Expose configured models in the conversation picker."
+                  busy={settings.isPending('enabled')}
+                  error={formatError(settings.errorOf('enabled'))}
+                  onRetry={() => { void settings.retry('enabled'); }}
                   control={
                     <Switch
-                      checked={draft.enabled}
-                      onChange={(enabled) => patch({ enabled })}
+                      checked={settings.value.enabled}
+                      onChange={(enabled) => { void settings.setField('enabled', enabled); }}
                       aria-label="Enable provider"
                     />
                   }
                 />
                 <SettingsRow
-                  title="API Key"
+                  title="Endpoint URL"
                   sub
-                  disabled={!draft.enabled}
-                  note={!draft.enabled ? 'Enable the provider first.' : undefined}
-                  control={
-                    <SecretInput
-                      value={draft.apiKey}
-                      onChange={(e) => patch({ apiKey: e.target.value })}
-                    />
-                  }
+                  disabled={!settings.value.enabled}
+                  note={!settings.value.enabled ? 'Enable the provider first.' : undefined}
+                  busy={settings.isPending('baseUrl')}
+                  error={formatError(settings.errorOf('baseUrl'))}
+                  onRetry={() => { void settings.retry('baseUrl'); }}
+                  controlWidth="wide"
+                  control={<TextInput {...baseUrlInput.inputProps} />}
                 />
                 <SettingsRow
                   title="Routing mode"
                   controlWidth="wide"
+                  busy={settings.isPending('mode')}
+                  error={formatError(settings.errorOf('mode'))}
+                  onRetry={() => { void settings.retry('mode'); }}
                   control={
                     <SegmentedControl
                       ariaLabel="Routing mode"
-                      value={draft.mode}
-                      onChange={(mode) => patch({ mode })}
+                      value={settings.value.mode}
+                      onChange={(mode) => { void settings.setField('mode', mode); }}
                       options={[
                         { value: 'fast', label: 'Fast' },
                         { value: 'balanced', label: 'Balanced' },
@@ -129,14 +166,18 @@ function ProviderSettingsPage(_props: DshSettingsPageProps) {
             content: (
               <ModelList
                 models={[{ id: 'model-pro', name: 'Model Pro', group: 'Primary' }]}
-                enabledIds={['model-pro']}
-                onToggle={() => {}}
+                enabledIds={settings.value.enabledModels}
+                onToggle={(id, on) => {
+                  const next = on
+                    ? [...new Set([...settings.value.enabledModels, id])]
+                    : settings.value.enabledModels.filter((x) => x !== id);
+                  void settings.setField('enabledModels', next);
+                }}
               />
             ),
           },
         ]}
       />
-      <DirtyBar dirty={dirty} saving={saving} onSave={() => void save()} onDiscard={discard} />
     </SettingsPage>
   );
 }

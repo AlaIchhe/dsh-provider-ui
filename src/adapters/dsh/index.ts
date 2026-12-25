@@ -1,4 +1,9 @@
 export {
+  commitDshConfigForm,
+  toDshSettingsPathOps,
+  type DshFormCommitOptions,
+} from './form.js';
+export {
   ASSISTANT_ACTIONS_SLOT,
   COMPOSER_DOCK_SLOT,
   COMPOSER_QUOTA_SLOT,
