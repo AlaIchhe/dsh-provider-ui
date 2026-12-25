@@ -11,7 +11,7 @@
 
 | 项目 | 要求 | 说明 |
 | --- | --- | --- |
-| DSH 版本 | `engines.dsh: ^0.3.0-rc.1` | 契约类型与运行时测试对齐 DSH `0.3.x` 客户端插槽协议 |
+| DSH 版本 | `engines.dsh: ^0.3.0-rc.1 \|\| ^0.4.0-alpha.1` | 契约类型与运行时测试对齐 DSH `0.3.x` / `0.4.x` 客户端插槽协议 |
 | Node.js | `>= 24.22.3` | 仅使用标准 ESM |
 | React | `peerDependencies: ^19.3.1` | **必须与宿主共享单一 React 实例**；插件打包时务必将 `react` 保持为 external |
 | 运行时依赖 | 零第三方运行时依赖 | 不依赖任何私有宿主包（禁止引入 `@deepseek-ai/dsh-client-ui-primitives`） |
@@ -31,7 +31,7 @@ npm install dsh-provider-ui
 ```json
 {
   "engines": {
-    "dsh": "^0.3.0-rc.1"
+    "dsh": "^0.3.0-rc.1 || ^0.4.0-alpha.1"
   },
   "dependencies": {
     "dsh-provider-ui": "^1.1.0"
@@ -47,7 +47,7 @@ npm install dsh-provider-ui
 | 子路径 | 内容 |
 | --- | --- |
 | `dsh-provider-ui` | 全量公共导出 |
-| `dsh-provider-ui/dsh` | `registerProviderSettings`、`registerComposerQuotaSlot`、`registerComposerDockSlot`、`registerTurnTailSlot`、`registerAssistantActionSlot`、`registerModelMenuOptionSlot`、`registerModelMenuPaneSlot`、`registerModelsProviderCardSlot`、`registerModelsFooterSlot`、`registerPluginDetailSectionSlot`、`registerQuotaNoticeSlot`、DSH 0.3.x 插槽常量与类型 |
+| `dsh-provider-ui/dsh` | `registerProviderSettings`、`registerComposerQuotaSlot`、`registerComposerTopDockSlot`、`registerComposerDockSlot`、`registerTurnTailSlot`、`registerAssistantActionSlot`、`registerModelMenuOptionSlot`、`registerModelMenuPaneSlot`、`registerModelsProviderCardSlot`、`registerModelsFooterSlot`、`registerPluginDetailSectionSlot`、`registerPluginBundleSettingsSlot`、`registerPluginBundleActivationSlot`、`registerPluginDetailBadgeSlot`、`registerPluginDetailActionsSlot`、`registerQuotaNoticeSlot`、DSH 0.3.x/0.4.x 插槽常量与便携服务类型 |
 | `dsh-provider-ui/context` | `UiProvider`、`UiRoot`、`useUi` |
 | `dsh-provider-ui/settings` | `SettingsPage`、`SettingsTabs`、`SettingsGroup`、`SettingsRow`、`PreviewCards`、`DirtyBar` |
 | `dsh-provider-ui/models` | `ModelList` |
@@ -374,11 +374,12 @@ export function apply(ctx: DshClientContext) {
 
 > **浮层头部自定义**：`Popover`、`Modal` 与 `ComposerQuotaPill` 现均支持 `showClose?: boolean`（默认 `true`，隐藏后仍保留 `Escape`、点击外部 / 遮罩关闭）及 `headerAction?: ReactNode`；`ComposerQuotaPill` 额外支持 `refreshPlacement?: 'footer' | 'header' | 'none'`（默认 `'footer'`），无需再注入 `<style>` 隐藏 `.dp2-overlay-close`。推荐使用简洁组合 `showClose={false} refreshPlacement="header"`（此时刷新按钮自动采用 `subtle` 样式，长标题自动单行省略并保留悬停全称）。
 
-#### 扩展插槽速查表（DSH 0.3.x）
+#### 扩展插槽速查表（DSH 0.3.x / 0.4.x）
 
 | 辅助函数 | 插槽常量 / 槽位名 | `kind` / `scope` | 典型用途 |
 | --- | --- | --- | --- |
 | `registerTurnTailSlot` | `TURN_TAIL_SLOT`（`conversation.chat.turnTail`） | `list` / `session` | 完成轮次操作行上方的单行信息（可搭配 `TurnUsageLine`），无内容时返回 `null` |
+| `registerComposerTopDockSlot` | `COMPOSER_TOP_DOCK_SLOT`（`conversation.input.dock`） | `list` / `session` | 输入框卡片上方的全宽停靠区（接收 `session` / `input`）；浮层由 `UiProvider` 自动 portal 到 body |
 | `registerComposerDockSlot` | `COMPOSER_DOCK_SLOT`（`conversation.composer.dock`） | `list` / `session` | 输入框卡片下方的环境状态条；浮层由 `UiProvider` 自动 portal 到 body |
 | `registerAssistantActionSlot` | `ASSISTANT_ACTIONS_SLOT`（`conversation.chat.assistant-actions`） | `list` / `session` | 已完成 assistant 消息操作行内按钮；异步操作可加 `data-action-ongoing` 防止 hover-only 行隐藏 |
 | `registerModelMenuOptionSlot` | `MODEL_MENU_OPTIONS_SLOT`（`conversation.input.model.options`） | `list` / `session` | 模型菜单根级选项；交互项需渲染为 `role="menuitem" \| "menuitemradio" \| "switch"` 的 `button` |
@@ -386,7 +387,20 @@ export function apply(ctx: DshClientContext) {
 | `registerModelsProviderCardSlot` | `MODELS_PROVIDER_CARD_SLOT`（`settings.models.provider-card`） | `keyed` / `root` | 原生「设置 → 模型」卡片内按适配器命名空间扩展 |
 | `registerModelsFooterSlot` | `MODELS_FOOTER_SLOT`（`settings.models.footer`） | `list` / `root` | 「设置 → 模型」列表底部扩展区 |
 | `registerPluginDetailSectionSlot` | `PLUGIN_DETAIL_SECTION_SLOT`（`plugins.detail.section`） | `list` / `root` | 插件 / bundle / 官方项详情页下方区块，无关 subject 返回 `null` |
+| `registerPluginBundleSettingsSlot` | `PLUGIN_BUNDLE_SETTINGS_SLOT`（`plugins.bundle.settings`） | `list` / `root` | DSH 0.4+ bundle 详情页附加设置区（位于自身配置之后、组件行之前），无关 subject 返回 `null` |
+| `registerPluginBundleActivationSlot` | `PLUGIN_BUNDLE_ACTIVATION_SLOT`（`plugins.bundle.activation`） | `keyed` / `root` | 用户启用 bundle 后弹出的引导条（按 npm 包名寻址，提供 `onDismiss` / `onOpenDetails`） |
+| `registerPluginDetailBadgeSlot` | `PLUGIN_DETAIL_BADGE_SLOT`（`plugins.detail.badge`） | `list` / `root` | 插件详情页标题旁的状态徽标（位于版本/beta/异常标签之后），无关 subject 返回 `null` |
+| `registerPluginDetailActionsSlot` | `PLUGIN_DETAIL_ACTIONS_SLOT`（`plugins.detail.actions`） | `list` / `root` | 插件详情页头部快捷操作按钮（位于原生开关与卸载之前），无关 subject 返回 `null` |
 | `registerQuotaNoticeSlot` | `QUOTA_NOTICE_SLOT`（`shell.quota-notice`） | `chain` / `root` | 全局配额失败提示链，通过 `select(owner)` 返回非 `null` 值认领并作为 `matched` 传入 |
+
+#### DSH 0.4.0 迁移与协作注意事项
+
+1. **版本范围声明**：在 DSH `0.4.0-alpha.1+` 上运行插件时，`package.json` 的 `engines.dsh` 须覆盖 `0.4.0-alpha.1`（如 `"^0.3.0-rc.1 || ^0.4.0-alpha.1"`），仅写 `^0.3.0-rc.1` 会被新版本以 `incompatible-version` 拒载。
+2. **Cordis 4.2.2 变更**：
+   - 关联服务键名已从 `.` 迁移为 `:`（如 `remote:<namespace>`、`connection:authentication`、`uiSession:sessionStatus`），JavaScript 属性访问仍保持 `ctx.remote.<namespace>` 不变。
+   - `ctx.on()` / `ctx.once()` 第三参数不再接受布尔值 `true` 作为 `prepend` 简写，须传入 `{ prepend: true }`。
+3. **与 `ctx.connectorAccounts` 的槽位互斥**：DSH 0.4.0 新增 `@deepseek-ai/dsh-client-ui-connector-account` 后，若插件在 Host 侧携带 `packageName` 注册账号，宿主会自动占用该包的 `plugins.bundle.config`、`plugins.bundle.activation` 与 `plugins.detail.badge`。由于 `plugins.bundle.config` 是 `keyed` 槽位，同一 bundle 不可同时给 `registerProviderSettings` 传入同名 `bundleKey`（请改用 `rowKey`、`registerPluginBundleSettingsSlot` 或 `settings.section`）。
+4. **插件变更与跨页跳转服务**：`dsh-provider-ui/dsh` 导出了 `DshPluginChangesService`（`ctx.pluginChanges.bundle(pkg)`，用于在 bundle 重载期间暂停轮询）与 `DshPluginNavigationService`（`ctx.pluginNavigation.openBundle(pkg)`，用于从额度胶囊或提示条跳转到插件配置页）的便携类型投影。
 
 #### 纯展示每轮用量行（`TurnUsageLine`）
 
@@ -677,7 +691,7 @@ body[data-ds-dark-theme] {
 ### Provider 插件上线前自检
 
 - [ ] `package.json` 中 `react` 为 `peerDependencies`（未打进客户端 bundle），与宿主共享同一 React 实例。
-- [ ] `engines.dsh` 与 `^0.3.0-rc.1` 兼容，源码零引入 `@deepseek-ai/dsh-client-ui-primitives`。
+- [ ] `engines.dsh` 与 `^0.3.0-rc.1 || ^0.4.0-alpha.1`（或目标运行版本）兼容，源码零引入 `@deepseek-ai/dsh-client-ui-primitives`。
 - [ ] 同时注册 `settings.section` 与 `plugins.bundle.config` / `plugins.row.config` 时，组件已按 `DshSettingsPageProps` 兼容无 `close` 的内嵌模式。
 - [ ] 表单输入若可能包含中文/日文/韩文，已使用 `useCommittedInput` 或受控草稿 `useSettingsDraft`，不打断输入法组合。
 - [ ] 额度展示在 `0%`、未知（`null`）、过期（`stale`）、禁用（`disabled`）四种状态下视觉语义区分清晰。
@@ -686,7 +700,7 @@ body[data-ds-dark-theme] {
 
 ### 主题插件上线前自检
 
-- [ ] 明/暗双模式下，所有 32 个已绑定官方 `--dsw-*` Token（尤其是 `--dsw-alias-bg-layer-1`、`--dsw-alias-interactive-bg-hover/active`、`--dsw-alias-label-primary-foreground`）对比度达标。
+- [ ] 明/暗双模式下，所有 37 个已绑定官方 `--dsw-*` Token（尤其是 `--dsw-alias-bg-layer-1`、`--dsw-alias-interactive-bg-hover/active`、`--dsw-alias-label-primary-foreground`、`--dsw-alias-scrollbar-bg-l2`）对比度达标。
 - [ ] 设置页分组标题（`SettingsPage` / `SettingsGroup`）字体、字重正常，未被全局展示标题规则破坏。
 - [ ] `Switch` 关闭态轨道与开启态滑块在明/暗模式下均清晰可辨。
 - [ ] `SegmentedControl` / `SettingsTabs` 的滑动高亮块位置准确，选中项与轨道之间有明确层次。

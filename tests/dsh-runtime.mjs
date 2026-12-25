@@ -8,10 +8,15 @@ import {
   registerAssistantActionSlot,
   registerComposerDockSlot,
   registerComposerQuotaSlot,
+  registerComposerTopDockSlot,
   registerModelMenuOptionSlot,
   registerModelMenuPaneSlot,
   registerModelsFooterSlot,
   registerModelsProviderCardSlot,
+  registerPluginBundleActivationSlot,
+  registerPluginBundleSettingsSlot,
+  registerPluginDetailActionsSlot,
+  registerPluginDetailBadgeSlot,
   registerPluginDetailSectionSlot,
   registerProviderSettings,
   registerQuotaNoticeSlot,
@@ -448,6 +453,8 @@ test('DSH Client: extended list, keyed, and chain slot helpers render and route 
     try {
       let openedFile;
       disposers.push(
+        registerComposerTopDockSlot(ctx, { id: 'ext-top-dock' }, ({ sessionId, input }) =>
+          h('div', { 'data-slot': 'top-dock' }, `top-dock:${sessionId}:${input.phase}:${useUi().embedded}`)),
         registerComposerDockSlot(ctx, { id: 'ext-dock' }, ({ sessionId }) =>
           h('div', { 'data-slot': 'dock' }, `dock:${sessionId}:${useUi().embedded}`)),
         registerTurnTailSlot(ctx, { id: 'ext-tail' }, ({ turn, seq, openFile }) => {
@@ -467,6 +474,14 @@ test('DSH Client: extended list, keyed, and chain slot helpers render and route 
           h('div', { 'data-slot': 'footer' }, `footer:${useUi().embedded}`)),
         registerPluginDetailSectionSlot(ctx, { id: 'ext-detail' }, ({ subject }) =>
           h('div', { 'data-slot': 'detail' }, `${subject.kind}:${subject.kind === 'item' ? subject.id : ''}:${useUi().embedded}`)),
+        registerPluginBundleSettingsSlot(ctx, { id: 'ext-bundle-settings' }, ({ subject }) =>
+          h('div', { 'data-slot': 'bundle-settings' }, `${subject.kind}:${useUi().embedded}`)),
+        registerPluginBundleActivationSlot(ctx, { key: 'ext-bundle' }, ({ packageName }) =>
+          h('div', { 'data-slot': 'bundle-activation' }, `${packageName}:${useUi().embedded}`)),
+        registerPluginDetailBadgeSlot(ctx, { id: 'ext-badge' }, ({ subject }) =>
+          h('span', { 'data-slot': 'badge' }, `${subject.kind}:${useUi().embedded}`)),
+        registerPluginDetailActionsSlot(ctx, { id: 'ext-actions' }, ({ subject }) =>
+          h('div', { 'data-slot': 'actions' }, `${subject.kind}:${useUi().embedded}`)),
         registerQuotaNoticeSlot(ctx, {
           select: (owner) => (owner.code === 'ACCOUNT_QUOTA' ? { tag: 'acct' } : null),
           priority: 1,
@@ -495,6 +510,7 @@ test('DSH Client: extended list, keyed, and chain slot helpers render and route 
       releaseOwner = slots.register({
         name: 'root',
         children: {
+          'conversation.input.dock': { kind: 'list', scope: 'session' },
           'conversation.composer.dock': { kind: 'list', scope: 'session' },
           'conversation.chat.turnTail': { kind: 'list', scope: 'session' },
           'conversation.chat.assistant-actions': { kind: 'list', scope: 'session' },
@@ -503,9 +519,14 @@ test('DSH Client: extended list, keyed, and chain slot helpers render and route 
           'settings.models.provider-card': { kind: 'keyed', scope: 'root' },
           'settings.models.footer': { kind: 'list', scope: 'root' },
           'plugins.detail.section': { kind: 'list', scope: 'root' },
+          'plugins.bundle.settings': { kind: 'list', scope: 'root' },
+          'plugins.bundle.activation': { kind: 'keyed', scope: 'root' },
+          'plugins.detail.badge': { kind: 'list', scope: 'root' },
+          'plugins.detail.actions': { kind: 'list', scope: 'root' },
           'shell.quota-notice': { kind: 'chain', scope: 'root' },
         },
       }, ({ renderSlot, renderSlotChain }) => h('div', null,
+        renderSlot('conversation.input.dock', { session: {}, input: { draft: '', draftRev: 0, phase: 'plain' } }),
         renderSlot('conversation.composer.dock', {}),
         renderSlot('conversation.chat.turnTail', {
           turn: { turn: 7, start: undefined, end: undefined, status: 'closed', steps: [], data: noopStore },
@@ -522,11 +543,16 @@ test('DSH Client: extended list, keyed, and chain slot helpers render and route 
         }, { entryKey: 'ext-ns' }),
         renderSlot('settings.models.footer', {}),
         renderSlot('plugins.detail.section', { subject: { kind: 'item', id: 'foo' } }),
+        renderSlot('plugins.bundle.settings', { subject: { kind: 'item', id: 'foo' } }),
+        renderSlot('plugins.bundle.activation', { packageName: 'ext-bundle', onDismiss: () => {}, onOpenDetails: () => {} }, { entryKey: 'ext-bundle' }),
+        renderSlot('plugins.detail.badge', { subject: { kind: 'item', id: 'foo' } }),
+        renderSlot('plugins.detail.actions', { subject: { kind: 'item', id: 'foo' } }),
         renderSlotChain('shell.quota-notice', { code: 'ACCOUNT_QUOTA', message: 'Limit reached', dismiss: () => {}, keepOpen: () => () => {} }),
         renderSlotChain('shell.quota-notice', { code: 'QUOTA', message: 'Skipped', dismiss: () => {}, keepOpen: () => () => {} }),
       ));
 
       await act(async () => { unmount = ctx.uiRenderer.mount(app); });
+      assert.equal(app.querySelector('[data-slot="top-dock"]').textContent, 'top-dock:S9:plain:false');
       assert.equal(app.querySelector('[data-slot="dock"]').textContent, 'dock:S9:false');
       assert.equal(app.querySelector('[data-slot="tail"]').textContent, 'Turn7#99');
       assert.equal(app.querySelector('[data-slot="action"]').textContent, 'msg-1');
@@ -535,6 +561,10 @@ test('DSH Client: extended list, keyed, and chain slot helpers render and route 
       assert.equal(app.querySelector('[data-slot="card"]').textContent, 'demo:true:false:true');
       assert.equal(app.querySelector('[data-slot="footer"]').textContent, 'footer:true');
       assert.equal(app.querySelector('[data-slot="detail"]').textContent, 'item:foo:true');
+      assert.equal(app.querySelector('[data-slot="bundle-settings"]').textContent, 'item:true');
+      assert.equal(app.querySelector('[data-slot="bundle-activation"]').textContent, 'ext-bundle:false');
+      assert.equal(app.querySelector('[data-slot="badge"]').textContent, 'item:true');
+      assert.equal(app.querySelector('[data-slot="actions"]').textContent, 'item:true');
       assert.equal(app.querySelectorAll('[data-slot="notice"]').length, 1);
       assert.equal(app.querySelector('[data-slot="notice"]').textContent, 'acct:Limit reached');
       assert.equal(typeof openedFile, 'function');
@@ -544,6 +574,7 @@ test('DSH Client: extended list, keyed, and chain slot helpers render and route 
         await settle();
       });
       for (const name of [
+        'conversation.input.dock',
         'conversation.composer.dock',
         'conversation.chat.turnTail',
         'conversation.chat.assistant-actions',
@@ -552,6 +583,10 @@ test('DSH Client: extended list, keyed, and chain slot helpers render and route 
         'settings.models.provider-card',
         'settings.models.footer',
         'plugins.detail.section',
+        'plugins.bundle.settings',
+        'plugins.bundle.activation',
+        'plugins.detail.badge',
+        'plugins.detail.actions',
         'shell.quota-notice',
       ]) {
         assert.equal(slots.entries(name).length, 0, name);

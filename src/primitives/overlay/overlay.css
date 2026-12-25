@@ -1,5 +1,7 @@
 .dp2-popover,
 .dp2-modal {
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
   color: var(--dpui-text);
   background: var(--dpui-card);
   border: 1px solid var(--dpui-border);
@@ -148,9 +150,11 @@
   transition: background-color var(--dpui-dur-feedback) var(--dpui-ease), color var(--dpui-dur-feedback) var(--dpui-ease);
 }
 
-.dp2-overlay-close:hover {
-  background: var(--dpui-hover);
-  color: var(--dpui-text);
+@media (hover: hover) {
+  .dp2-overlay-close:hover {
+    background: var(--dpui-hover);
+    color: var(--dpui-text);
+  }
 }
 
 .dp2-popover-item {
@@ -171,8 +175,16 @@
   transition: background-color var(--dpui-dur-feedback) var(--dpui-ease);
 }
 
-.dp2-popover-item:hover:not(:disabled) {
-  background: var(--dpui-hover);
+@media (hover: hover) {
+  .dp2-popover-item:hover:not(:disabled) {
+    background: var(--dpui-hover);
+  }
+}
+
+@media (pointer: coarse) {
+  .dp2-popover-item {
+    min-height: 44px;
+  }
 }
 
 .dp2-popover-item:disabled {

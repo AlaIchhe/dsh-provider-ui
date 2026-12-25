@@ -1,12 +1,12 @@
 # dsh-provider-ui
 
-Decoupled, provider-agnostic React UI kit for **DeepSeek Harness (DSH) `^0.3.0-rc.1`** model-provider plugins.
+Decoupled, provider-agnostic React UI kit for **DeepSeek Harness (DSH) `^0.3.0-rc.1 || ^0.4.0-alpha.1`** model-provider plugins.
 
 Built directly on DSH's official `--dsw-alias-*` theme tokens with **zero runtime dependencies**, layered CSS (`@layer dpui`), zoom-aware cross-plugin overlays, and native DSH preference-row ergonomics.
 
 ## Compatibility
 
-- **DSH**: `engines.dsh` is declared as `^0.3.0-rc.1` (accepts `0.3.0-rc.1`, `0.3.0`, and later `0.3.x` releases; rejects `0.4.0+`). Contract types and runtime smoke tests use `^0.3.0-rc.1` devDependencies (currently locked to `0.3.0-rc.4` in `package-lock.json`).
+- **DSH**: `engines.dsh` is declared as `^0.3.0-rc.1 || ^0.4.0-alpha.1` (accepts `0.3.x` and `0.4.0-alpha.1+` / `0.4.x` releases). Contract types and runtime smoke tests use `^0.4.0-alpha.1` devDependencies and `@deepseek-ai/cordis ^4.2.2-alpha.3`.
 - **Node**: `>=24.22.3`
 - **React**: peer dependency `^19.3.1`
 
@@ -37,7 +37,7 @@ Peer dependency: `react ^19.3.1`.
 | `dsh-provider-ui/settings` | `SettingsPage`, `SettingsTabs`, `SettingsGroup`, `SettingsRow`, `PreviewCards`, `DirtyBar` |
 | `dsh-provider-ui/models` | `ModelList` |
 | `dsh-provider-ui/quota` | `QuotaProgressBar`, `SegmentedQuotaBar`, `ComposerQuotaPill`, `TurnUsageLine`, `resolveQuotaTone` |
-| `dsh-provider-ui/dsh` | `registerProviderSettings`, `registerComposerQuotaSlot`, `registerComposerDockSlot`, `registerTurnTailSlot`, `registerAssistantActionSlot`, `registerModelMenuOptionSlot`, `registerModelMenuPaneSlot`, `registerModelsProviderCardSlot`, `registerModelsFooterSlot`, `registerPluginDetailSectionSlot`, `registerQuotaNoticeSlot`, DSH 0.3.x slot constants & types |
+| `dsh-provider-ui/dsh` | `registerProviderSettings`, `registerComposerQuotaSlot`, `registerComposerTopDockSlot`, `registerComposerDockSlot`, `registerTurnTailSlot`, `registerAssistantActionSlot`, `registerModelMenuOptionSlot`, `registerModelMenuPaneSlot`, `registerModelsProviderCardSlot`, `registerModelsFooterSlot`, `registerPluginDetailSectionSlot`, `registerPluginBundleSettingsSlot`, `registerPluginBundleActivationSlot`, `registerPluginDetailBadgeSlot`, `registerPluginDetailActionsSlot`, `registerQuotaNoticeSlot`, DSH 0.3.x/0.4.x slot constants & portable service types (`DshPluginChangesService`, `DshPluginNavigationService`) |
 | `dsh-provider-ui/styles.css` | Pre-built `@layer dpui` stylesheet (also auto-mounted by `UiRoot`) |
 
 ## Quick Start
@@ -214,7 +214,7 @@ tokens/generated (0) -> core (1) -> context (2) -> primitives (3) -> patterns (4
 ```bash
 npm run build             # Generate tokens & layered CSS + compile TypeScript
 npm run check:invariants  # Enforce layer boundaries, DSH token whitelist, and CSS AST rules
-npm run check:contracts   # Type-check adapter contracts against DSH ^0.3.0-rc.1 client packages
+npm run check:contracts   # Type-check adapter contracts against DSH ^0.4.0-alpha.1 client packages
 npm run test:host         # Run real DSH Cordis + SlotRegistry + uiRenderer runtime integration tests
 npm run check:package     # Pack tarball, install into an isolated consumer, verify all exports & styles.css
 npm run check             # Full build + invariants + contracts + unit + host runtime + package smoke test

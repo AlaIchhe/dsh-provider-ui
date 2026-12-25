@@ -2,7 +2,7 @@ import type React from 'react';
 import type { OverlayViewport, UiMessages } from '../../core/index.js';
 import type { UiPortalComponent, UiThemeMode } from '../../context/index.js';
 
-// Portable projection of DSH 0.3.x, verified against official types in tests/contracts/dsh.ts.
+// Portable projection of DSH 0.3.x / 0.4.x, verified against official types in tests/contracts/dsh.ts.
 export type DshThemePreference = 'light' | 'dark' | 'system';
 export type DshFontRole = 'text' | 'code' | 'terminal';
 export type DshFontSizes = Readonly<Record<DshFontRole, number>>;
@@ -35,6 +35,15 @@ export interface DshSettingsSectionProps extends DshStandardSlotProps { readonly
 export interface DshSettingsSectionIconProps { readonly size: number; readonly active: boolean }
 export interface DshComposerSlotProps extends DshSessionStandardSlotProps {}
 export interface DshComposerDockSlotProps extends DshSessionStandardSlotProps {}
+export interface DshComposerInputState {
+  readonly draft: string;
+  readonly draftRev: number;
+  readonly phase: 'plain' | 'adjudicating' | 'claimed' | 'submitting' | 'sending';
+}
+export interface DshComposerTopDockSlotProps extends DshSessionStandardSlotProps {
+  readonly session: unknown;
+  readonly input: DshComposerInputState;
+}
 
 export type DshJsonValue = null | boolean | number | string | DshJsonValue[] | { [key: string]: DshJsonValue };
 export type DshSettingsPathOp =
@@ -77,8 +86,26 @@ export type DshPluginsSubject =
   | { readonly kind: 'bundle'; readonly pkg: DshPluginPackageRef }
   | { readonly kind: 'row'; readonly pkg: DshPluginPackageRef; readonly row: DshPluginRowRef }
   | { readonly kind: 'item'; readonly id: string };
-export interface DshPluginDetailSectionSlotProps extends DshStandardSlotProps {
+export interface DshPluginDetailSlotProps extends DshStandardSlotProps {
   readonly subject: DshPluginsSubject;
+}
+export interface DshPluginDetailSectionSlotProps extends DshPluginDetailSlotProps {}
+export interface DshPluginBundleSettingsSlotProps extends DshPluginDetailSlotProps {}
+export interface DshPluginDetailBadgeSlotProps extends DshPluginDetailSlotProps {}
+export interface DshPluginDetailActionsSlotProps extends DshPluginDetailSlotProps {}
+export interface DshPluginBundleActivationSlotProps extends DshStandardSlotProps {
+  readonly packageName: string;
+  readonly onDismiss: () => void;
+  readonly onOpenDetails: () => void;
+}
+export interface DshPluginChangesService {
+  bundle(packageName: string): DshObservableSnapshot<boolean>;
+}
+export interface DshPluginNavigationService {
+  openBundle(packageName: string): void;
+  openItem(id: string): void;
+  openList(): void;
+  openSection(sectionId: string, entryId: string): void;
 }
 
 export interface DshLlmNativeAuth {
@@ -107,10 +134,11 @@ export interface DshModelsFooterSlotProps extends DshStandardSlotProps {
 }
 
 export type Disposer = () => void;
-export interface DshLocationDataSource<Value = unknown> {
+export interface DshObservableSnapshot<Value = unknown> {
   readonly getSnapshot: () => Value;
   readonly subscribe: (listener: () => void) => Disposer;
 }
+export interface DshLocationDataSource<Value = unknown> extends DshObservableSnapshot<Value> {}
 export interface DshLocationDataStore {
   get(key: never): unknown;
   source(key: never): DshLocationDataSource<unknown>;
@@ -215,15 +243,20 @@ type ChainSelect<Owner, Matched = unknown> = (owner: Owner) => Matched | null;
 type RootListSlotName =
   | 'settings.section'
   | 'settings.models.footer'
-  | 'plugins.detail.section';
+  | 'plugins.detail.section'
+  | 'plugins.bundle.settings'
+  | 'plugins.detail.badge'
+  | 'plugins.detail.actions';
 type SessionListSlotName =
   | 'conversation.input.right'
+  | 'conversation.input.dock'
   | 'conversation.composer.dock'
   | 'conversation.chat.turnTail'
   | 'conversation.chat.assistant-actions'
   | 'conversation.input.model.options';
 type RootKeyedSlotName =
   | 'plugins.bundle.config'
+  | 'plugins.bundle.activation'
   | 'plugins.row.config'
   | 'settings.models.provider-card';
 type SessionKeyedSlotName = 'conversation.input.model.pane';
@@ -315,6 +348,7 @@ export interface QuotaNoticeSlotMeta<Matched = unknown> extends DshUiBridgeOptio
 }
 
 export interface ComposerQuotaSlotMeta extends SessionListSlotMeta {}
+export interface ComposerTopDockSlotMeta extends SessionListSlotMeta {}
 export interface ComposerDockSlotMeta extends SessionListSlotMeta {}
 export interface TurnTailSlotMeta extends SessionListSlotMeta {}
 export interface AssistantActionSlotMeta extends SessionListSlotMeta {}
@@ -323,3 +357,7 @@ export interface ModelMenuPaneSlotMeta extends SessionKeyedSlotMeta {}
 export interface ModelsProviderCardSlotMeta extends KeyedSlotMeta {}
 export interface ModelsFooterSlotMeta extends ListSlotMeta {}
 export interface PluginDetailSectionSlotMeta extends ListSlotMeta {}
+export interface PluginBundleSettingsSlotMeta extends ListSlotMeta {}
+export interface PluginDetailBadgeSlotMeta extends ListSlotMeta {}
+export interface PluginDetailActionsSlotMeta extends ListSlotMeta {}
+export interface PluginBundleActivationSlotMeta extends KeyedSlotMeta {}

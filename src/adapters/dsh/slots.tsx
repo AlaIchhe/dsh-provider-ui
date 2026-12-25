@@ -1,27 +1,35 @@
 import type React from 'react';
 import { UiProvider } from '../../context/index.js';
 import type {
-  AssistantActionSlotMeta, ComposerDockSlotMeta, ComposerQuotaSlotMeta,
+  AssistantActionSlotMeta, ComposerDockSlotMeta, ComposerQuotaSlotMeta, ComposerTopDockSlotMeta,
   Disposer, DshAssistantActionSlotProps, DshClientContext,
-  DshComposerDockSlotProps, DshComposerSlotProps, DshModelMenuOptionsSlotProps,
+  DshComposerDockSlotProps, DshComposerSlotProps, DshComposerTopDockSlotProps, DshModelMenuOptionsSlotProps,
   DshModelMenuPaneSlotProps, DshModelsFooterSlotProps, DshModelsProviderCardSlotProps,
-  DshPluginConfigViewProps, DshPluginDetailSectionSlotProps, DshProviderSettingsSlotName,
+  DshPluginBundleActivationSlotProps, DshPluginBundleSettingsSlotProps,
+  DshPluginConfigViewProps, DshPluginDetailActionsSlotProps, DshPluginDetailBadgeSlotProps,
+  DshPluginDetailSectionSlotProps, DshProviderSettingsSlotName,
   DshQuotaNoticeSlotProps, DshSettingsPageProps, DshSettingsSectionProps,
   DshSlotName, DshSlotRegistrationOptions, DshSlotRegistry, DshStandardSlotProps,
   DshTurnLocation, DshTurnTailChatData, DshTurnTailSlotProps, DshUiBridgeOptions, KeyedSlotMeta, ListSlotMeta,
   ModelMenuOptionSlotMeta, ModelMenuPaneSlotMeta, ModelsFooterSlotMeta,
-  ModelsProviderCardSlotMeta, PluginDetailSectionSlotMeta, ProviderSettingsMeta,
+  ModelsProviderCardSlotMeta, PluginBundleActivationSlotMeta, PluginBundleSettingsSlotMeta,
+  PluginDetailActionsSlotMeta, PluginDetailBadgeSlotMeta, PluginDetailSectionSlotMeta, ProviderSettingsMeta,
   QuotaNoticeSlotMeta, SessionKeyedSlotMeta, SessionListSlotMeta, TurnTailSlotMeta,
 } from './types.js';
 
 export const SETTINGS_SECTION_SLOT = 'settings.section' as const;
 export const SETTINGS_SECTION_ICON_SLOT = 'settings.section.icon' as const;
 export const PLUGIN_BUNDLE_CONFIG_SLOT = 'plugins.bundle.config' as const;
+export const PLUGIN_BUNDLE_SETTINGS_SLOT = 'plugins.bundle.settings' as const;
+export const PLUGIN_BUNDLE_ACTIVATION_SLOT = 'plugins.bundle.activation' as const;
 export const PLUGIN_ROW_CONFIG_SLOT = 'plugins.row.config' as const;
 export const PLUGIN_DETAIL_SECTION_SLOT = 'plugins.detail.section' as const;
+export const PLUGIN_DETAIL_BADGE_SLOT = 'plugins.detail.badge' as const;
+export const PLUGIN_DETAIL_ACTIONS_SLOT = 'plugins.detail.actions' as const;
 export const MODELS_PROVIDER_CARD_SLOT = 'settings.models.provider-card' as const;
 export const MODELS_FOOTER_SLOT = 'settings.models.footer' as const;
 export const COMPOSER_QUOTA_SLOT = 'conversation.input.right' as const;
+export const COMPOSER_TOP_DOCK_SLOT = 'conversation.input.dock' as const;
 export const COMPOSER_DOCK_SLOT = 'conversation.composer.dock' as const;
 export const TURN_TAIL_SLOT = 'conversation.chat.turnTail' as const;
 export const TURN_TAIL_DATA_KEY = 'turn-tail' as const;
@@ -80,7 +88,12 @@ function bridge<P extends DshStandardSlotProps>(
 }
 
 function registerListSlot<
-  Name extends 'settings.models.footer' | 'plugins.detail.section',
+  Name extends
+    | 'settings.models.footer'
+    | 'plugins.detail.section'
+    | 'plugins.bundle.settings'
+    | 'plugins.detail.badge'
+    | 'plugins.detail.actions',
   P extends DshStandardSlotProps,
 >(
   ctx: DshClientContext<Name>,
@@ -97,6 +110,7 @@ function registerListSlot<
 function registerSessionListSlot<
   Name extends
     | 'conversation.input.right'
+    | 'conversation.input.dock'
     | 'conversation.composer.dock'
     | 'conversation.chat.turnTail'
     | 'conversation.chat.assistant-actions'
@@ -115,7 +129,7 @@ function registerSessionListSlot<
 }
 
 function registerKeyedSlot<
-  Name extends 'settings.models.provider-card',
+  Name extends 'settings.models.provider-card' | 'plugins.bundle.activation',
   P extends DshStandardSlotProps,
 >(
   ctx: DshClientContext<Name>,
@@ -180,6 +194,13 @@ export function registerComposerQuotaSlot<P extends DshComposerSlotProps>(
   ctx: DshClientContext<'conversation.input.right'>, meta: ComposerQuotaSlotMeta, Component: React.ComponentType<P>,
 ): Disposer {
   return registerSessionListSlot(ctx, COMPOSER_QUOTA_SLOT, meta, Component, false);
+}
+
+/** Register a full-width session-scoped entry above the composer card. Fixed overlays portal to body via UiProvider. */
+export function registerComposerTopDockSlot<P extends DshComposerTopDockSlotProps>(
+  ctx: DshClientContext<'conversation.input.dock'>, meta: ComposerTopDockSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerSessionListSlot(ctx, COMPOSER_TOP_DOCK_SLOT, meta, Component, false);
 }
 
 /** Register an ambient session-scoped entry below the composer card. Fixed overlays portal to body via UiProvider. */
@@ -248,6 +269,34 @@ export function registerPluginDetailSectionSlot<P extends DshPluginDetailSection
   ctx: DshClientContext<'plugins.detail.section'>, meta: PluginDetailSectionSlotMeta, Component: React.ComponentType<P>,
 ): Disposer {
   return registerListSlot(ctx, PLUGIN_DETAIL_SECTION_SLOT, meta, Component, true);
+}
+
+/** Register additional settings on a bundle's Plugins page after its own config and before its rows (DSH 0.4+). */
+export function registerPluginBundleSettingsSlot<P extends DshPluginBundleSettingsSlotProps>(
+  ctx: DshClientContext<'plugins.bundle.settings'>, meta: PluginBundleSettingsSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerListSlot(ctx, PLUGIN_BUNDLE_SETTINGS_SLOT, meta, Component, true);
+}
+
+/** Register guidance shown after a user enables a bundle from the Plugins page, keyed by npm package name. */
+export function registerPluginBundleActivationSlot<P extends DshPluginBundleActivationSlotProps>(
+  ctx: DshClientContext<'plugins.bundle.activation'>, meta: PluginBundleActivationSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerKeyedSlot(ctx, PLUGIN_BUNDLE_ACTIVATION_SLOT, meta, Component, false);
+}
+
+/** Register a title badge beside a plugin detail page's heading. Return null for unrelated subjects. */
+export function registerPluginDetailBadgeSlot<P extends DshPluginDetailBadgeSlotProps>(
+  ctx: DshClientContext<'plugins.detail.badge'>, meta: PluginDetailBadgeSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerListSlot(ctx, PLUGIN_DETAIL_BADGE_SLOT, meta, Component, true);
+}
+
+/** Register header actions at the head of a plugin detail page before the native switch/uninstall controls. */
+export function registerPluginDetailActionsSlot<P extends DshPluginDetailActionsSlotProps>(
+  ctx: DshClientContext<'plugins.detail.actions'>, meta: PluginDetailActionsSlotMeta, Component: React.ComponentType<P>,
+): Disposer {
+  return registerListSlot(ctx, PLUGIN_DETAIL_ACTIONS_SLOT, meta, Component, true);
 }
 
 /** Register a chain handler on the frame-wide quota notice surface. */

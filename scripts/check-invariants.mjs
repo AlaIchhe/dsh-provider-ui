@@ -23,6 +23,7 @@ const FORBIDDEN_VENDOR_TEXT = /dsh-antigravity|dsh-qwenwork|dsh-hduhelp|dsh-clau
 const CSS_TIME = /(?<![\w.-])[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:ms|s)\b/gi;
 const CSS_HEX_COLOR = /#[0-9a-fA-F]{3,8}\b/;
 const CSS_COLOR_FUNCTION = /\b(?:rgba?|hsla?)\s*\(/i;
+const FULL_ROUND_RADIUS = /var\(\s*--dpui-r-pill\s*\)|(?:^|\s)(?:50|100)%(?:\s|$)|(?:^|\s)(?:999|[1-9]\d{3,})px(?:\s|$)/i;
 const ALLOWED_ROOT_FILES = new Set(['index.ts']);
 
 function walk(dir) {
@@ -157,6 +158,23 @@ function inspectCss(content, rel, officialDswSet, errors) {
       }).processSync(rule.selector);
     } catch (error) {
       errors.push(`[selector-parse] ${rel}: ${error.message}`);
+    }
+
+    if (!generatedPalette) {
+      let hasFullRoundRadius = false;
+      let hasRoundCornerShape = false;
+      rule.each((node) => {
+        if (node.type !== 'decl') return;
+        const prop = node.prop.toLowerCase();
+        if (prop === 'border-radius' && FULL_ROUND_RADIUS.test(node.value)) {
+          hasFullRoundRadius = true;
+        } else if (prop === 'corner-shape' && node.value.trim().toLowerCase() === 'round') {
+          hasRoundCornerShape = true;
+        }
+      });
+      if (hasFullRoundRadius && !hasRoundCornerShape) {
+        errors.push(`[corner-shape] ${rel}: "${rule.selector}" uses a full-round border-radius without pairing "corner-shape: round"`);
+      }
     }
   });
 }

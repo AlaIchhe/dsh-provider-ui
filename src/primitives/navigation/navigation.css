@@ -55,9 +55,14 @@
   box-shadow: var(--dpui-pill-shadow);
 }
 
-.dp2-segment:hover:not(:disabled),
 .dp2-segment[data-active="true"] {
   color: var(--dpui-text);
+}
+
+@media (hover: hover) {
+  .dp2-segment:hover:not(:disabled) {
+    color: var(--dpui-text);
+  }
 }
 
 .dp2-segment:disabled {

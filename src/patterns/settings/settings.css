@@ -301,8 +301,10 @@
     box-shadow var(--dpui-dur-feedback) var(--dpui-ease);
 }
 
-.dp2-preview-card:hover:not(:disabled):not([data-active="true"]) {
-  border-color: var(--dpui-border-hover);
+@media (hover: hover) {
+  .dp2-preview-card:hover:not(:disabled):not([data-active="true"]) {
+    border-color: var(--dpui-border-hover);
+  }
 }
 
 .dp2-preview-card[data-active="true"] {

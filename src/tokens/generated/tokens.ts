@@ -1,13 +1,16 @@
 /* AUTO-GENERATED FROM src/tokens/tokens.json — DO NOT EDIT DIRECTLY */
 export const PROVIDER_UI_STYLE_VERSION = "v2" as const;
-export const PROVIDER_UI_STYLE_REVISION = "2026-12-15.1" as const;
+export const PROVIDER_UI_STYLE_REVISION = "2026-12-25.1" as const;
 
 export const DSH_OFFICIAL_THEME_TOKENS = [
   "--ds-font-family-code",
+  "--dsw-alias-appearance-selected-border",
+  "--dsw-alias-appearance-selected-fill",
   "--dsw-alias-bg-base",
   "--dsw-alias-bg-layer-1",
   "--dsw-alias-bg-layer-2",
   "--dsw-alias-bg-mask-1",
+  "--dsw-alias-bg-module-platform",
   "--dsw-alias-bg-overlay",
   "--dsw-alias-border-l1",
   "--dsw-alias-border-l2",
@@ -21,6 +24,8 @@ export const DSH_OFFICIAL_THEME_TOKENS = [
   "--dsw-alias-label-primary-foreground",
   "--dsw-alias-label-secondary",
   "--dsw-alias-label-tertiary",
+  "--dsw-alias-scrollbar-bg-l2",
+  "--dsw-alias-scrollbar-hover-l2",
   "--dsw-alias-state-business-primary",
   "--dsw-alias-state-error-primary",
   "--dsw-alias-state-idle-primary",
