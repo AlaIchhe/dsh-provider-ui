@@ -214,6 +214,10 @@ export function Popover({
 
   useEffect(() => {
     if (!present || !open || typeof document === 'undefined') return;
+    const panel = panelRef.current;
+    if (panel && !panel.contains(document.activeElement)) {
+      panel.focus({ preventScroll: true });
+    }
     const onPointerDown = (event: Event) => {
       const target = event.target as Node | null;
       if (!target || triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return;
@@ -230,6 +234,35 @@ export function Popover({
       }
     };
   }, [handleEscape, open, present, setOpen, ui.portal]);
+
+  const handlePanelKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    const key = event.key;
+    if (key !== 'ArrowDown' && key !== 'ArrowUp' && key !== 'Home' && key !== 'End') return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    // Do not hijack arrow/Home/End keys while the user is typing in an input inside the popover.
+    const active = panel.ownerDocument.activeElement as HTMLElement | null;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) {
+      return;
+    }
+    const items = Array.from(panel.querySelectorAll<HTMLButtonElement>('.dp2-popover-item:not(:disabled)')).filter(
+      (node) => !node.closest('[inert]') && !node.hidden,
+    );
+    if (items.length === 0) return;
+    event.preventDefault();
+    const currentIndex = active ? items.indexOf(active as HTMLButtonElement) : -1;
+    let nextIndex = 0;
+    if (key === 'Home') {
+      nextIndex = 0;
+    } else if (key === 'End') {
+      nextIndex = items.length - 1;
+    } else if (key === 'ArrowDown') {
+      nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length;
+    } else if (key === 'ArrowUp') {
+      nextIndex = currentIndex < 0 ? items.length - 1 : (currentIndex - 1 + items.length) % items.length;
+    }
+    items[nextIndex]?.focus();
+  }, []);
 
   const existingRef = (trigger.props as { ref?: React.Ref<HTMLElement> }).ref;
   const existingOnClick = (trigger.props as { onClick?: (event: React.MouseEvent) => void }).onClick;
@@ -255,6 +288,7 @@ export function Popover({
       aria-labelledby={hasStringTitle ? undefined : titleId}
       style={overlayStyle(position, visible)}
       tabIndex={-1}
+      onKeyDown={handlePanelKeyDown}
     >
       <div className="dp2-overlay-head">
         <strong

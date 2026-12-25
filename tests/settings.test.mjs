@@ -121,6 +121,7 @@ test('SettingsTabs supports keyboard navigation, directional switching, and keep
     await act(async () => {
       root.render(
         React.createElement(SettingsTabs, {
+          defaultValue: 'two',
           onChange: (v) => selected.push(v),
           tabs: [
             { id: 'one', label: 'One', content: React.createElement('div', null, 'First'), keepMounted: true },
@@ -133,13 +134,20 @@ test('SettingsTabs supports keyboard navigation, directional switching, and keep
 
     const tabs = container.querySelectorAll('[role="tab"]');
     assert.equal(tabs.length, 3);
+    assert.equal(tabs[2].getAttribute('aria-selected'), 'true');
+
+    // ArrowLeft skips disabled tab and lands on 'one'
+    await act(async () => {
+      tabs[2].dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    });
+    assert.deepEqual(selected, ['one']);
     assert.equal(tabs[0].getAttribute('aria-selected'), 'true');
 
-    // ArrowRight skips disabled tab and lands on 'two'
+    // ArrowRight skips disabled tab and lands back on 'two'
     await act(async () => {
       tabs[0].dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     });
-    assert.deepEqual(selected, ['two']);
+    assert.deepEqual(selected, ['one', 'two']);
     assert.equal(tabs[2].getAttribute('aria-selected'), 'true');
 
     // 'one' stays mounted (hidden) because keepMounted is true

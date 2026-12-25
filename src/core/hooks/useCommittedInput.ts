@@ -5,6 +5,8 @@ export interface UseCommittedInputOptions {
   readonly value: string;
   readonly onCommit: (value: string) => void;
   readonly debounceMs?: number;
+  /** Trim leading and trailing whitespace before committing (useful for URLs and API keys). */
+  readonly trim?: boolean;
 }
 
 export interface CommittedInputBindings {
@@ -33,6 +35,7 @@ export function useCommittedInput({
   value,
   onCommit,
   debounceMs = 0,
+  trim = false,
 }: UseCommittedInputOptions): CommittedInputBindings {
   const [draft, setDraft] = useState(value);
   const [composing, setComposing] = useState(false);
@@ -64,12 +67,17 @@ export function useCommittedInput({
     (nextValue: string) => {
       clearTimer();
       editedRef.current = false;
-      beforeEditRef.current = nextValue;
-      if (nextValue !== value) {
-        onCommit(nextValue);
+      const normalized = trim ? nextValue.trim() : nextValue;
+      draftRef.current = normalized;
+      beforeEditRef.current = normalized;
+      if (normalized !== nextValue) {
+        setDraft(normalized);
+      }
+      if (normalized !== value) {
+        onCommit(normalized);
       }
     },
-    [clearTimer, onCommit, value],
+    [clearTimer, onCommit, trim, value],
   );
 
   const schedule = useCallback(

@@ -231,6 +231,11 @@
   background: var(--dpui-idle);
 }
 
+.dp2-quota-pill[data-compact="true"] {
+  padding: 0 7px;
+  gap: 5px;
+}
+
 .dp2-quota-pill-flag {
   color: var(--dpui-warning);
   font-size: var(--dpui-fs-xs);
@@ -248,9 +253,15 @@
 
 .dp2-quota-popover-footer {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 8px;
   padding-top: 8px;
   border-top: 0.5px solid var(--dpui-line);
+}
+
+.dp2-quota-popover-footer[data-split="true"] {
+  justify-content: space-between;
 }
 
 /* TurnUsageLine — compact, pure-presentational single-line usage summary */

@@ -5,12 +5,14 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import React, { act } from 'react';
 import {
+  DEFAULT_UI_MESSAGES,
   DSH_OFFICIAL_THEME_TOKENS,
   LAYER_Z_INDEX,
   MOTION_DURATION_MS,
   PROVIDER_UI_STYLES,
   PROVIDER_UI_STYLE_REVISION,
   PROVIDER_UI_STYLE_VERSION,
+  ZH_CN_UI_MESSAGES,
   acquireModal,
   acquirePopover,
   closeTopModal,
@@ -23,10 +25,12 @@ import {
   overlayRegistrySize,
   pageZoomFactor,
   resolveOverlayPosition,
+  resolveUiMessages,
   useCommittedInput,
   useOptimisticSettings,
   useSettingsDraft,
 } from '../dist/core/index.js';
+import { UiProvider, useUi } from '../dist/context/index.js';
 import { withDom } from './dom.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -381,5 +385,67 @@ test('useOptimisticSettings applies updates immediately, coalesces rapid edits, 
     });
     gates[5].resolve(true);
     assert.equal(await pUnmount, true);
+  });
+});
+
+test('resolveUiMessages and UiProvider auto-follow document lang while preserving custom overrides', async () => {
+  assert.equal(resolveUiMessages('zh-CN'), ZH_CN_UI_MESSAGES);
+  assert.equal(resolveUiMessages('zh'), ZH_CN_UI_MESSAGES);
+  assert.equal(resolveUiMessages('en-US'), DEFAULT_UI_MESSAGES);
+  assert.equal(resolveUiMessages(undefined), DEFAULT_UI_MESSAGES);
+
+  await withDom(async ({ root, document }) => {
+    let observed;
+    function Reader() {
+      observed = useUi();
+      return null;
+    }
+
+    document.documentElement.lang = 'zh-CN';
+    await act(async () => {
+      root.render(
+        React.createElement(
+          UiProvider,
+          { messages: { retry: '立即重试' } },
+          React.createElement(Reader),
+        ),
+      );
+    });
+    assert.equal(observed.locale, 'zh-CN');
+    assert.equal(observed.messages.showSecret, ZH_CN_UI_MESSAGES.showSecret);
+    assert.equal(observed.messages.retry, '立即重试');
+
+    // Switching <html lang> dynamically updates built-in defaults
+    await act(async () => {
+      document.documentElement.lang = 'en';
+      await Promise.resolve();
+    });
+    assert.equal(observed.locale, 'en');
+    assert.equal(observed.messages.showSecret, DEFAULT_UI_MESSAGES.showSecret);
+    assert.equal(observed.messages.retry, '立即重试');
+  });
+});
+
+test('useCommittedInput trims leading and trailing whitespace when trim is enabled', async () => {
+  await withDom(async ({ root }) => {
+    const committed = [];
+    let latest;
+    function Harness() {
+      latest = useCommittedInput({
+        value: 'https://a.example',
+        trim: true,
+        onCommit: (v) => committed.push(v),
+      });
+      return null;
+    }
+    await act(async () => { root.render(React.createElement(Harness)); });
+    await act(async () => {
+      latest.inputProps.onChange({ target: { value: '  https://b.example  ' } });
+    });
+    await act(async () => {
+      latest.inputProps.onBlur();
+    });
+    assert.deepEqual(committed, ['https://b.example']);
+    assert.equal(latest.value, 'https://b.example');
   });
 });

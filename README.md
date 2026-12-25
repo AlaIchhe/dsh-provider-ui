@@ -16,7 +16,7 @@ Built directly on DSH's official `--dsw-alias-*` theme tokens with **zero runtim
 - **Single-Source Design Tokens**: `src/tokens/tokens.json` generates both CSS custom properties (`:where([data-dpui="v2"])`) and TypeScript constants (`MOTION_DURATION_MS`, `LAYER_Z_INDEX`, `DSH_OFFICIAL_THEME_TOKENS`). Depends solely on official DSH `--dsw-*` tokens with opt-in `--dpui-font-scale` and `body[data-dpui-motion="reduced"]` overrides.
 - **Unified Tactile Controls**: `SegmentedControl` and `SettingsTabs` share one `SegmentGroup` sliding-pill engine (`ResizeObserver`, `document.fonts.ready`, ancestor scale compensation, zero fly-in on initial paint). `Switch` uses an armed-motion guard so initial render is completely still and only user clicks trigger spring micro-overshoot.
 - **Zoom-Aware, Cross-Bundle Overlays**: `Popover` and `Modal` compensate CSS `zoom`, auto-flip & clamp to the viewport, render through DSH `DocumentPortal` inside `data-dpui="v2"`, and coordinate via `Symbol.for('dsh-provider-ui.overlay-registry.v2')` so separately bundled provider plugins never stack overlapping popovers.
-- **Zero Host Private Imports**: Never imports `@deepseek-ai/dsh-client-ui-primitives` or queries host DOM. All architectural invariants are enforced automatically by `npm run check:invariants`.
+- **Zero Host Private Imports & Auto Locale**: Never imports `@deepseek-ai/dsh-client-ui-primitives` or queries host DOM. Built-in `DEFAULT_UI_MESSAGES` (EN) and `ZH_CN_UI_MESSAGES` (ZH) automatically follow `<html lang>` (or `UiProvider`'s `locale`) without boilerplate `messages` wiring. All architectural invariants are enforced automatically by `npm run check:invariants`.
 
 ## Installation
 

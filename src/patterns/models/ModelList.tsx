@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type React from 'react';
 import { useUi } from '../../context/index.js';
 import type { Tone } from '../../core/types.js';
-import { Button, Switch, Tag, TextInput } from '../../primitives/basic/index.js';
+import { Button, Chip, Switch, Tag, TextInput } from '../../primitives/basic/index.js';
 
 export interface ModelTagSpec {
   readonly label: string;
@@ -30,6 +30,11 @@ export interface ModelListProps {
   readonly searchPlaceholder?: string;
   readonly collapsibleGroups?: boolean;
   readonly defaultCollapsedGroups?: readonly string[];
+  /** Show skeleton placeholder rows while initial models are loading (also used when `models` is empty and `refreshing` is true). */
+  readonly loading?: boolean;
+  /** Show an "Enabled only" filter chip in the toolbar. */
+  readonly showEnabledFilter?: boolean;
+  readonly enabledOnlyLabel?: React.ReactNode;
   readonly onRefresh?: () => void;
   readonly refreshing?: boolean;
   readonly refreshLabel?: React.ReactNode;
@@ -80,6 +85,9 @@ export function ModelList({
   searchPlaceholder,
   collapsibleGroups = true,
   defaultCollapsedGroups = [],
+  loading = false,
+  showEnabledFilter = false,
+  enabledOnlyLabel,
   onRefresh,
   refreshing = false,
   refreshLabel,
@@ -94,6 +102,7 @@ export function ModelList({
 }: ModelListProps) {
   const { messages } = useUi();
   const [internalSearch, setInternalSearch] = useState('');
+  const [enabledOnly, setEnabledOnly] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set(defaultCollapsedGroups));
 
   const query = controlledSearch ?? internalSearch;
@@ -103,10 +112,16 @@ export function ModelList({
   };
 
   const enabledSet = useMemo(() => toSet(enabledIds), [enabledIds]);
+  const hasQuery = query.trim().length > 0;
+  const isFiltering = hasQuery || enabledOnly;
+  const showSkeleton = models.length === 0 && (loading || refreshing);
 
   const filtered = useMemo(
-    () => models.filter((model) => matchesQuery(model, query)),
-    [models, query],
+    () =>
+      models.filter(
+        (model) => (!enabledOnly || enabledSet.has(model.id)) && matchesQuery(model, query),
+      ),
+    [enabledOnly, enabledSet, models, query],
   );
 
   const buckets = useMemo<readonly ModelGroupBucket[]>(() => {
@@ -157,6 +172,12 @@ export function ModelList({
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && query.length > 0) {
+                    event.preventDefault();
+                    setQuery('');
+                  }
+                }}
                 placeholder={searchPlaceholder ?? messages.searchModels}
                 aria-label={searchPlaceholder ?? messages.searchModels}
               />
@@ -175,8 +196,19 @@ export function ModelList({
 
           <div className="dp2-model-toolbar-actions">
             <span className="dp2-model-count" aria-live="polite">
-              {messages.enabled} {totalEnabled}/{models.length}
+              {isFiltering
+                ? `${messages.matched} ${filtered.length}/${models.length} · ${messages.enabled} ${totalEnabled}/${models.length}`
+                : `${messages.enabled} ${totalEnabled}/${models.length}`}
             </span>
+            {showEnabledFilter && models.length > 0 ? (
+              <Chip
+                className="dp2-model-enabled-filter"
+                active={enabledOnly}
+                onClick={() => setEnabledOnly((prev) => !prev)}
+              >
+                {enabledOnlyLabel ?? messages.enabledOnly}
+              </Chip>
+            ) : null}
             {onBatchToggle && actionableFiltered.length > 0 ? (
               <>
                 <Button
@@ -216,14 +248,27 @@ export function ModelList({
         </div>
       ) : null}
 
-      {models.length === 0 ? (
+      {showSkeleton ? (
+        <div className="dp2-model-skeleton" role="status" aria-busy="true" aria-label={messages.refreshing}>
+          {[0, 1, 2, 3].map((idx) => (
+            <div key={idx} className="dp2-model-skeleton-row">
+              <div className="dp2-model-skeleton-lines">
+                <span className="dp2-model-skeleton-title" />
+                <span className="dp2-model-skeleton-desc" />
+              </div>
+              <span className="dp2-model-skeleton-switch" />
+            </div>
+          ))}
+        </div>
+      ) : models.length === 0 ? (
         <div className="dp2-model-empty">{emptyState ?? messages.noModels}</div>
       ) : filtered.length === 0 ? (
         <div className="dp2-model-empty">{noMatchesState ?? messages.noMatches}</div>
       ) : (
         <div className="dp2-model-groups">
           {buckets.map((bucket) => {
-            const isCollapsed = bucket.label !== undefined && collapsibleGroups && collapsed.has(bucket.key);
+            const isCollapsed =
+              !isFiltering && bucket.label !== undefined && collapsibleGroups && collapsed.has(bucket.key);
             const groupEnabled = bucket.items.reduce(
               (count, model) => count + (enabledSet.has(model.id) ? 1 : 0),
               0,
@@ -271,7 +316,9 @@ export function ModelList({
                         >
                           <div className="dp2-model-row-info">
                             <div className="dp2-model-row-title-line">
-                              <span className="dp2-model-row-name">{model.name}</span>
+                              <span className="dp2-model-row-name" title={model.name}>
+                                {model.name}
+                              </span>
                               {model.tags?.map((tag, idx) => {
                                 const spec = typeof tag === 'string' ? { label: tag } : tag;
                                 return (

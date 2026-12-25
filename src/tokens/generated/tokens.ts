@@ -1,6 +1,6 @@
 /* AUTO-GENERATED FROM src/tokens/tokens.json — DO NOT EDIT DIRECTLY */
 export const PROVIDER_UI_STYLE_VERSION = "v2" as const;
-export const PROVIDER_UI_STYLE_REVISION = "2026-12-25.2" as const;
+export const PROVIDER_UI_STYLE_REVISION = "2026-12-25.3" as const;
 
 export const DSH_OFFICIAL_THEME_TOKENS = [
   "--ds-font-family-code",

@@ -355,8 +355,9 @@
 }
 
 .dp2-preview-card[data-active="true"] {
-  border-color: var(--dpui-accent);
-  box-shadow: 0 0 0 1px var(--dpui-accent);
+  border-color: var(--dsw-alias-appearance-selected-border, var(--dpui-accent));
+  background: var(--dsw-alias-appearance-selected-fill, var(--dpui-card));
+  box-shadow: 0 0 0 1px var(--dsw-alias-appearance-selected-border, var(--dpui-accent));
 }
 
 .dp2-preview-card:disabled {

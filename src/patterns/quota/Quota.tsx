@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type React from 'react';
 import { UiRoot, useUi } from '../../context/index.js';
 import type { Tone } from '../../core/types.js';
@@ -214,6 +215,12 @@ export interface ComposerQuotaPillProps {
   readonly stale?: boolean;
   readonly unavailable?: boolean;
   readonly disabled?: boolean;
+  /**
+   * Compact pill presentation for narrow composer bars (defaults to `false`):
+   * `'auto'` collapses pill text and stale badge when `useUi().isMobile` is true and mini bars are present;
+   * `true` always collapses pill text/stale badge while preserving accessible `aria-label` and bars.
+   */
+  readonly compact?: boolean | 'auto';
   readonly open?: boolean;
   readonly defaultOpen?: boolean;
   readonly onOpenChange?: (open: boolean) => void;
@@ -222,6 +229,9 @@ export interface ComposerQuotaPillProps {
   readonly refreshLabel?: React.ReactNode;
   /** Where to place the built-in refresh button. Defaults to `'footer'`. */
   readonly refreshPlacement?: 'footer' | 'header' | 'none';
+  /** Optional quick action inside the popover footer to open this provider's settings (e.g. via `ctx.pluginNavigation.openBundle`). */
+  readonly onOpenSettings?: () => void;
+  readonly settingsLabel?: React.ReactNode;
   /** Whether to render the popover header close button. Defaults to `true`. */
   readonly showClose?: boolean;
   /** Optional control rendered in the popover header before the close button. */
@@ -250,13 +260,16 @@ export function ComposerQuotaPill({
   stale = false,
   unavailable = false,
   disabled = false,
-  open,
-  defaultOpen,
+  compact = false,
+  open: controlledOpen,
+  defaultOpen = false,
   onOpenChange,
   onRefresh,
   refreshing = false,
   refreshLabel,
   refreshPlacement = 'footer',
+  onOpenSettings,
+  settingsLabel,
   showClose = true,
   headerAction,
   closeLabel,
@@ -267,7 +280,16 @@ export function ComposerQuotaPill({
   popoverClassName,
   children,
 }: ComposerQuotaPillProps) {
-  const { messages } = useUi();
+  const ui = useUi();
+  const { messages } = ui;
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const isControlled = controlledOpen !== undefined;
+  const resolvedOpen = isControlled ? controlledOpen : uncontrolledOpen;
+  const handleOpenChange = (next: boolean) => {
+    if (!isControlled) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
+
   const knownPercent =
     !unavailable && percent !== null && percent !== undefined && Number.isFinite(percent)
       ? clampPercent(percent)
@@ -279,6 +301,15 @@ export function ComposerQuotaPill({
       : knownPercent !== undefined
         ? [{ percent: knownPercent, tone: resolvedTone }]
         : [];
+  const isCompact = compact === true || (compact === 'auto' && ui.isMobile && pillBars.length > 0);
+  const compactHideLabel = isCompact && pillBars.length > 0;
+  const fallbackLabel =
+    typeof label === 'string'
+      ? label
+      : typeof title === 'string'
+        ? title
+        : undefined;
+  const resolvedAriaLabel = ariaLabel ?? (compactHideLabel ? fallbackLabel : undefined);
 
   const pillTrigger = (
     <button
@@ -287,11 +318,13 @@ export function ComposerQuotaPill({
       data-tone={resolvedTone}
       data-stale={stale ? 'true' : undefined}
       data-unavailable={unavailable ? 'true' : undefined}
+      data-compact={isCompact ? 'true' : undefined}
       disabled={disabled}
-      aria-label={ariaLabel}
+      aria-label={resolvedAriaLabel}
+      title={isCompact ? fallbackLabel : undefined}
     >
       <StatusDot tone={resolvedTone} />
-      <span className="dp2-quota-pill-label">{label}</span>
+      {!compactHideLabel ? <span className="dp2-quota-pill-label">{label}</span> : null}
       {pillBars.length > 0 ? (
         <span
           className="dp2-quota-pill-bars"
@@ -323,7 +356,7 @@ export function ComposerQuotaPill({
           })}
         </span>
       ) : null}
-      {stale ? <span className="dp2-quota-pill-flag">{messages.stale}</span> : null}
+      {stale && !isCompact ? <span className="dp2-quota-pill-flag">{messages.stale}</span> : null}
     </button>
   );
 
@@ -337,6 +370,21 @@ export function ComposerQuotaPill({
       {refreshing ? messages.refreshing : refreshLabel ?? messages.refresh}
     </Button>
   ) : null;
+  const settingsButton = onOpenSettings ? (
+    <Button
+      size="sm"
+      variant="ghost"
+      className="dp2-quota-settings-btn"
+      onClick={() => {
+        handleOpenChange(false);
+        onOpenSettings();
+      }}
+    >
+      {settingsLabel ?? messages.settings}
+    </Button>
+  ) : null;
+  const showFooterRefresh = refreshPlacement === 'footer' && refreshButton !== null;
+  const showFooter = showFooterRefresh || settingsButton !== null;
   const resolvedHeaderAction =
     refreshPlacement === 'header' && refreshButton ? (
       headerAction !== undefined ? (
@@ -356,9 +404,8 @@ export function ComposerQuotaPill({
       <Popover
         trigger={pillTrigger}
         title={title}
-        open={open}
-        defaultOpen={defaultOpen}
-        onOpenChange={onOpenChange}
+        open={resolvedOpen}
+        onOpenChange={handleOpenChange}
         closeLabel={closeLabel}
         showClose={showClose}
         headerAction={resolvedHeaderAction}
@@ -368,8 +415,14 @@ export function ComposerQuotaPill({
       >
         <div className="dp2-quota-popover-body">
           {children}
-          {refreshPlacement === 'footer' && refreshButton ? (
-            <div className="dp2-quota-popover-footer">{refreshButton}</div>
+          {showFooter ? (
+            <div
+              className="dp2-quota-popover-footer"
+              data-split={settingsButton && showFooterRefresh ? 'true' : undefined}
+            >
+              {settingsButton}
+              {showFooterRefresh ? refreshButton : null}
+            </div>
           ) : null}
         </div>
       </Popover>

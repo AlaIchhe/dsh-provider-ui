@@ -7,6 +7,7 @@ import {
   QuotaProgressBar,
   SegmentedQuotaBar,
   TurnUsageLine,
+  UiProvider,
   resolveQuotaTone,
 } from '../dist/index.js';
 import { withDom } from './dom.mjs';
@@ -292,5 +293,114 @@ test('TurnUsageLine renders pure presentational metrics, approximate marker, loa
 
     await act(async () => el.querySelector('.dp2-turn-usage-refresh').click());
     assert.equal(refreshed, 1);
+  });
+});
+
+test('ModelList auto-expands collapsed groups on search, clears on Escape, renders loading skeletons, and filters enabled-only', async () => {
+  await withDom(async ({ container, root, win }) => {
+    const models = [
+      { id: 'm-fast', name: 'Fast Model', group: 'Core' },
+      { id: 'm-pro', name: 'Pro Model', group: 'Core' },
+      { id: 'm-leg', name: 'Legacy Model', group: 'Legacy' },
+    ];
+
+    // 1. Skeleton rows appear when loading with empty models
+    await act(async () => {
+      root.render(
+        React.createElement(ModelList, {
+          models: [],
+          enabledIds: [],
+          loading: true,
+          onToggle: () => {},
+        }),
+      );
+    });
+    assert.equal(container.querySelectorAll('.dp2-model-skeleton-row').length, 4);
+    assert.equal(container.querySelector('.dp2-model-empty'), null);
+
+    // 2. Collapsed group expands temporarily while searching, and restores when cleared via Escape
+    await act(async () => {
+      root.render(
+        React.createElement(ModelList, {
+          key: 'collapsed-case',
+          models,
+          enabledIds: ['m-pro'],
+          defaultCollapsedGroups: ['Core'],
+          showEnabledFilter: true,
+          onToggle: () => {},
+        }),
+      );
+    });
+    assert.equal(container.querySelectorAll('.dp2-model-row').length, 1);
+
+    const searchInput = container.querySelector('.dp2-model-search input');
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set;
+      setter.call(searchInput, 'Pro');
+      searchInput.dispatchEvent(new win.Event('input', { bubbles: true }));
+    });
+    assert.equal(container.querySelectorAll('.dp2-model-row').length, 1);
+    assert.equal(container.querySelector('.dp2-model-row-name').textContent, 'Pro Model');
+    assert.match(container.querySelector('.dp2-model-count').textContent, /Matched 1\/3/);
+
+    await act(async () => {
+      searchInput.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    assert.equal(searchInput.value, '');
+    assert.equal(container.querySelectorAll('.dp2-model-row').length, 1);
+    assert.equal(container.querySelector('.dp2-model-row-name').textContent, 'Legacy Model');
+
+    // 3. Enabled-only chip reveals enabled model even inside default-collapsed group
+    const filterChip = container.querySelector('.dp2-model-enabled-filter');
+    await act(async () => filterChip.click());
+    assert.equal(filterChip.getAttribute('aria-pressed'), 'true');
+    assert.equal(container.querySelectorAll('.dp2-model-row').length, 1);
+    assert.equal(container.querySelector('.dp2-model-row-name').textContent, 'Pro Model');
+  });
+});
+
+test('ComposerQuotaPill supports compact mobile presentation and onOpenSettings footer action', async () => {
+  await withDom(async ({ container, root, document }) => {
+    document.body.setAttribute('data-dpui-motion', 'reduced');
+    let openedSettings = 0;
+
+    await act(async () =>
+      root.render(
+        React.createElement(
+          UiProvider,
+          { isMobile: true, locale: 'zh-CN' },
+          React.createElement(
+            ComposerQuotaPill,
+            {
+              label: '42%',
+              title: '额度详情',
+              percent: 42,
+              stale: true,
+              compact: 'auto',
+              onRefresh: () => {},
+              onOpenSettings: () => { openedSettings += 1; },
+            },
+            React.createElement(QuotaProgressBar, { label: '日配额', percent: 42 }),
+          ),
+        ),
+      ),
+    );
+
+    const pill = container.querySelector('.dp2-quota-pill');
+    assert.equal(pill.getAttribute('data-compact'), 'true');
+    assert.equal(pill.getAttribute('aria-label'), '42%');
+    assert.equal(pill.querySelector('.dp2-quota-pill-label'), null);
+    assert.equal(pill.querySelector('.dp2-quota-pill-flag'), null);
+    assert.ok(pill.querySelector('.dp2-quota-pill-bars'));
+
+    await act(async () => pill.click());
+    const footer = container.querySelector('.dp2-quota-popover-footer');
+    assert.equal(footer.getAttribute('data-split'), 'true');
+    const settingsBtn = footer.querySelector('.dp2-quota-settings-btn');
+    assert.equal(settingsBtn.textContent, '设置');
+
+    await act(async () => settingsBtn.click());
+    assert.equal(openedSettings, 1);
+    assert.equal(container.querySelector('.dp2-popover'), null);
   });
 });

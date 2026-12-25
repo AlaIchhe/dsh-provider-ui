@@ -475,6 +475,32 @@
   background: color-mix(in srgb, var(--dpui-accent) 8%, transparent);
 }
 
+.dp2-notice-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dp2-notice-dismiss {
+  flex: none;
+  border: 0;
+  border-radius: var(--dpui-r-xs);
+  padding: 2px 6px;
+  background: transparent;
+  color: var(--dpui-subtle);
+  font: inherit;
+  font-size: var(--dpui-fs-xs);
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background-color var(--dpui-dur-feedback) var(--dpui-ease), color var(--dpui-dur-feedback) var(--dpui-ease);
+}
+
+@media (hover: hover) {
+  .dp2-notice-dismiss:hover {
+    background: var(--dpui-hover);
+    color: var(--dpui-text);
+  }
+}
+
 /* CodeBlock & KeyValueRow */
 .dp2-code-block-wrap {
   position: relative;
@@ -525,6 +551,7 @@
   color: var(--dpui-text);
   text-align: right;
   min-width: 0;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 

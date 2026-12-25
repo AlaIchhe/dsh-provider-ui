@@ -325,3 +325,56 @@ test('Popover renders SSR trigger semantics without mounting panel', () => {
   assert.match(html, /aria-haspopup="dialog"/);
   assert.doesNotMatch(html, /dp2-popover/);
 });
+
+test('Popover moves focus into panel on open and supports Arrow/Home/End navigation across enabled PopoverItems', async () => {
+  await withDom(async ({ container, root, document, win }) => {
+    document.body.setAttribute('data-dpui-motion', 'reduced');
+    await act(async () =>
+      root.render(
+        React.createElement(
+          Popover,
+          {
+            trigger: React.createElement('button', { type: 'button', id: 'menu-btn' }, 'Actions'),
+            title: 'Actions',
+          },
+          React.createElement(PopoverItem, { id: 'item-1' }, 'First'),
+          React.createElement(PopoverItem, { id: 'item-2', disabled: true }, 'Disabled'),
+          React.createElement(PopoverItem, { id: 'item-3' }, 'Third'),
+        ),
+      ),
+    );
+
+    const trigger = container.querySelector('#menu-btn');
+    await act(async () => trigger.click());
+
+    const panel = container.querySelector('.dp2-popover');
+    assert.equal(document.activeElement, panel);
+
+    await act(async () => {
+      panel.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    });
+    assert.equal(document.activeElement?.id, 'item-1');
+
+    // ArrowDown skips disabled item-2 and lands on item-3
+    await act(async () => {
+      document.activeElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    });
+    assert.equal(document.activeElement?.id, 'item-3');
+
+    // ArrowDown wraps back to item-1
+    await act(async () => {
+      document.activeElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    });
+    assert.equal(document.activeElement?.id, 'item-1');
+
+    // End jumps to last enabled item, Home jumps back to first
+    await act(async () => {
+      document.activeElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    });
+    assert.equal(document.activeElement?.id, 'item-3');
+    await act(async () => {
+      document.activeElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    });
+    assert.equal(document.activeElement?.id, 'item-1');
+  });
+});

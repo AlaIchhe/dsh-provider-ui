@@ -3,7 +3,9 @@ import type React from 'react';
 import {
   DEFAULT_UI_MESSAGES,
   PROVIDER_UI_STYLE_VERSION,
+  detectDocumentLocale,
   mountProviderUiStyles,
+  resolveUiMessages,
   type OverlayViewport,
   type UiMessages,
 } from '../core/index.js';
@@ -22,6 +24,7 @@ export interface UiContextValue {
   readonly portal?: UiPortalComponent;
   readonly viewport?: OverlayViewport;
   readonly theme?: UiThemeMode;
+  readonly locale?: string;
   readonly isMobile: boolean;
   readonly embedded: boolean;
   readonly close?: () => void;
@@ -32,6 +35,8 @@ export interface UiProviderProps {
   readonly portal?: UiPortalComponent;
   readonly viewport?: OverlayViewport;
   readonly theme?: UiThemeMode;
+  /** Optional BCP-47 locale tag (e.g. `'zh-CN'`, `'en'`). When omitted, follows `<html lang>`. */
+  readonly locale?: string;
   readonly isMobile?: boolean;
   readonly embedded?: boolean;
   readonly close?: () => void;
@@ -47,6 +52,27 @@ const defaultContext: UiContextValue = {
 
 const UiContext = createContext<UiContextValue>(defaultContext);
 
+function useDocumentLocale(enabled: boolean): string | undefined {
+  const [detected, setDetected] = useState<string | undefined>(() =>
+    enabled && typeof document !== 'undefined' ? detectDocumentLocale(document) : undefined,
+  );
+
+  useEffect(() => {
+    if (!enabled || typeof document === 'undefined') {
+      setDetected(undefined);
+      return;
+    }
+    const sync = () => setDetected(detectDocumentLocale(document));
+    sync();
+    if (typeof window === 'undefined' || typeof window.MutationObserver !== 'function') return;
+    const observer = new window.MutationObserver(sync);
+    observer.observe(document.documentElement, { attributeFilter: ['lang'] });
+    return () => observer.disconnect();
+  }, [enabled]);
+
+  return detected;
+}
+
 export function useUi(): UiContextValue {
   return useContext(UiContext);
 }
@@ -55,6 +81,7 @@ export function UiProvider({
   portal,
   viewport,
   theme,
+  locale,
   isMobile,
   embedded,
   close,
@@ -62,21 +89,31 @@ export function UiProvider({
   children,
 }: UiProviderProps) {
   const parent = useContext(UiContext);
-  const mergedMessages = useMemo<UiMessages>(
-    () => (messages ? { ...parent.messages, ...messages } : parent.messages),
-    [messages, parent.messages],
-  );
+  const isRootProvider = parent === defaultContext;
+  const shouldDetectLocale = locale === undefined && parent.locale === undefined;
+  const detectedLocale = useDocumentLocale(shouldDetectLocale);
+  const resolvedLocale = locale ?? parent.locale ?? detectedLocale;
+
+  const mergedMessages = useMemo<UiMessages>(() => {
+    const base =
+      isRootProvider || (locale !== undefined && locale !== parent.locale)
+        ? resolveUiMessages(resolvedLocale)
+        : parent.messages;
+    return messages ? { ...base, ...messages } : base;
+  }, [isRootProvider, locale, messages, parent.locale, parent.messages, resolvedLocale]);
+
   const value = useMemo<UiContextValue>(
     () => ({
       portal: portal ?? parent.portal,
       viewport: viewport ?? parent.viewport,
       theme: theme ?? parent.theme,
+      locale: resolvedLocale,
       isMobile: isMobile ?? parent.isMobile,
       embedded: embedded ?? parent.embedded,
       close: close ?? parent.close,
       messages: mergedMessages,
     }),
-    [close, embedded, isMobile, mergedMessages, parent, portal, theme, viewport],
+    [close, embedded, isMobile, mergedMessages, parent, portal, resolvedLocale, theme, viewport],
   );
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>;
 }
@@ -118,6 +155,8 @@ export function UiRoot({
   ...rest
 }: UiRootProps) {
   const ui = useUi();
+  const isBareRoot = ui === defaultContext;
+  const detectedLocale = useDocumentLocale(isBareRoot);
   const [detectedTheme, setDetectedTheme] = useState<UiThemeMode | undefined>(() =>
     typeof document === 'undefined' ? undefined : detectDocumentTheme(document),
   );
@@ -139,6 +178,24 @@ export function UiRoot({
   const forcedTheme = explicitTheme && explicitTheme !== docTheme ? explicitTheme : undefined;
   const mergedStyle = contents ? { display: 'contents', ...style } : style;
 
+  const autoContextValue = useMemo<UiContextValue | null>(
+    () =>
+      isBareRoot && detectedLocale
+        ? {
+            ...defaultContext,
+            locale: detectedLocale,
+            messages: resolveUiMessages(detectedLocale),
+          }
+        : null,
+    [detectedLocale, isBareRoot],
+  );
+
+  const inner = autoContextValue ? (
+    <UiContext.Provider value={autoContextValue}>{children}</UiContext.Provider>
+  ) : (
+    children
+  );
+
   return (
     <div
       {...rest}
@@ -149,7 +206,7 @@ export function UiRoot({
       data-dpui-theme-force={forcedTheme}
       style={mergedStyle}
     >
-      {children}
+      {inner}
     </div>
   );
 }

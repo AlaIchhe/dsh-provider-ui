@@ -173,9 +173,21 @@ export function TextInput({ className, ref, ...rest }: TextInputProps) {
 export interface SecretInputProps extends Omit<TextInputProps, 'type'> {
   readonly showLabel?: React.ReactNode;
   readonly hideLabel?: React.ReactNode;
+  /** Re-mask the input automatically when focus leaves both the field and toggle button. */
+  readonly hideOnBlur?: boolean;
 }
 
-export function SecretInput({ showLabel, hideLabel, className, disabled, ref, ...rest }: SecretInputProps) {
+export function SecretInput({
+  showLabel,
+  hideLabel,
+  hideOnBlur = false,
+  autoComplete = 'off',
+  spellCheck = false,
+  className,
+  disabled,
+  ref,
+  ...rest
+}: SecretInputProps) {
   const { messages } = useUi();
   const [visible, setVisible] = useState(false);
   const currentContent = visible ? hideLabel ?? messages.hideSecret : showLabel ?? messages.showSecret;
@@ -184,11 +196,21 @@ export function SecretInput({ showLabel, hideLabel, className, disabled, ref, ..
     : toAriaLabel(showLabel, messages.showSecret);
 
   return (
-    <span className="dp2-secret-input" data-disabled={disabled ? 'true' : undefined}>
+    <span
+      className="dp2-secret-input"
+      data-disabled={disabled ? 'true' : undefined}
+      onBlur={(event) => {
+        if (hideOnBlur && visible && !event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setVisible(false);
+        }
+      }}
+    >
       <input
         {...rest}
         ref={ref}
         disabled={disabled}
+        autoComplete={autoComplete}
+        spellCheck={spellCheck}
         type={visible ? 'text' : 'password'}
         className={join('dp2-input', 'dp2-secret-input-field', className)}
       />
@@ -322,16 +344,56 @@ export type NoticeKind = 'info' | 'ok' | 'warn' | 'error' | 'busy';
 
 export interface NoticeProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly kind?: NoticeKind;
+  /** Render a compact dismiss button. Uncontrolled when `onDismiss` is omitted. */
+  readonly dismissible?: boolean;
+  readonly onDismiss?: () => void;
+  readonly dismissLabel?: React.ReactNode;
 }
 
-export function Notice({ kind = 'info', role, className, ...rest }: NoticeProps) {
+export function Notice({
+  kind = 'info',
+  dismissible = false,
+  onDismiss,
+  dismissLabel,
+  role,
+  className,
+  children,
+  ...rest
+}: NoticeProps) {
+  const { messages } = useUi();
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed) return null;
+
+  const resolvedDismissLabel = dismissLabel ?? messages.dismiss;
+  const resolvedDismissAria = toAriaLabel(dismissLabel, messages.dismiss);
+
   return (
     <div
       {...rest}
       className={join('dp2-notice', className)}
       data-kind={kind}
+      data-dismissible={dismissible ? 'true' : undefined}
       role={role ?? (kind === 'error' ? 'alert' : 'status')}
-    />
+    >
+      {dismissible ? (
+        <>
+          <div className="dp2-notice-body">{children}</div>
+          <button
+            type="button"
+            className="dp2-notice-dismiss"
+            aria-label={resolvedDismissAria}
+            onClick={() => {
+              if (!onDismiss) setDismissed(true);
+              onDismiss?.();
+            }}
+          >
+            <span aria-hidden="true">{resolvedDismissLabel}</span>
+          </button>
+        </>
+      ) : (
+        children
+      )}
+    </div>
   );
 }
 
@@ -423,7 +485,9 @@ export function KeyValueRow({ label, value, className, ...rest }: KeyValueRowPro
   return (
     <div {...rest} className={join('dp2-key-value', className)}>
       <span className="dp2-key-value-label">{label}</span>
-      <span className="dp2-key-value-value">{value}</span>
+      <span className="dp2-key-value-value" title={typeof value === 'string' ? value : undefined}>
+        {value}
+      </span>
     </div>
   );
 }

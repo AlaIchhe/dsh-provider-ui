@@ -15,6 +15,8 @@ export interface SettingsTab<T extends string = string> {
 export interface SettingsTabsProps<T extends string = string> {
   readonly tabs: readonly SettingsTab<T>[];
   readonly value?: T;
+  /** Initial active tab id when uncontrolled. */
+  readonly defaultValue?: T;
   readonly onChange?: (value: T) => void;
   readonly ariaLabel?: string;
   readonly className?: string;
@@ -27,11 +29,18 @@ function firstEnabled<T extends string>(tabs: readonly SettingsTab<T>[]): T | un
 export function SettingsTabs<T extends string>({
   tabs,
   value,
+  defaultValue,
   onChange,
   ariaLabel = 'Settings sections',
   className,
 }: SettingsTabsProps<T>) {
-  const [internalValue, setInternalValue] = useState<T | undefined>(() => value ?? firstEnabled(tabs));
+  const [internalValue, setInternalValue] = useState<T | undefined>(() => {
+    const candidate = value ?? defaultValue;
+    if (candidate !== undefined && tabs.some((tab) => tab.id === candidate && !tab.disabled)) {
+      return candidate;
+    }
+    return firstEnabled(tabs);
+  });
   const activeValue = value ?? internalValue ?? firstEnabled(tabs);
   const activeIndex = tabs.findIndex((tab) => tab.id === activeValue);
   const prevIndexRef = useRef(activeIndex);

@@ -226,3 +226,60 @@ test('Field associates labels with controls without a dangling htmlFor', async (
     assert.equal(fields[2].querySelector('.dp2-field-label')?.tagName, 'SPAN');
   });
 });
+
+test('SecretInput defaults autoComplete/spellCheck, supports hideOnBlur, and Notice supports dismissible', async () => {
+  await withDom(async ({ container, root }) => {
+    let controlledDismissed = 0;
+    await act(async () =>
+      root.render(
+        React.createElement(
+          UiProvider,
+          { locale: 'zh-CN' },
+          React.createElement(SecretInput, { defaultValue: 'sk-test', hideOnBlur: true }),
+          React.createElement(Notice, { kind: 'ok', dismissible: true }, '已连接'),
+          React.createElement(
+            Notice,
+            {
+              kind: 'warn',
+              dismissible: true,
+              onDismiss: () => { controlledDismissed += 1; },
+            },
+            '受控提示',
+          ),
+          React.createElement(KeyValueRow, { label: 'Endpoint', value: 'https://very-long.example/v1' }),
+        ),
+      ),
+    );
+
+    const input = container.querySelector('.dp2-secret-input input');
+    const toggle = container.querySelector('.dp2-secret-input-toggle');
+    assert.equal(input.getAttribute('autocomplete'), 'off');
+    assert.equal(input.getAttribute('spellcheck'), 'false');
+    assert.equal(toggle.getAttribute('aria-label'), '显示');
+
+    await act(async () => toggle.click());
+    assert.equal(input.type, 'text');
+    // Leaving focus to outside node hides the secret when hideOnBlur is true
+    await act(async () => {
+      input.focus();
+      input.dispatchEvent(new window.FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+    });
+    assert.equal(input.type, 'password');
+
+    // Uncontrolled dismissible Notice removes itself; controlled calls onDismiss
+    const notices = container.querySelectorAll('.dp2-notice');
+    assert.equal(notices.length, 2);
+    await act(async () => notices[0].querySelector('.dp2-notice-dismiss').click());
+    assert.equal(container.querySelectorAll('.dp2-notice').length, 1);
+
+    await act(async () => container.querySelector('.dp2-notice .dp2-notice-dismiss').click());
+    assert.equal(controlledDismissed, 1);
+    assert.equal(container.querySelectorAll('.dp2-notice').length, 1);
+
+    // KeyValueRow string value carries full title tooltip
+    assert.equal(
+      container.querySelector('.dp2-key-value-value').getAttribute('title'),
+      'https://very-long.example/v1',
+    );
+  });
+});

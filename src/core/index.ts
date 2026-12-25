@@ -1,5 +1,8 @@
 export {
   DEFAULT_UI_MESSAGES,
+  ZH_CN_UI_MESSAGES,
+  detectDocumentLocale,
+  resolveUiMessages,
   type Tone,
   type UiMessages,
 } from './types.js';
