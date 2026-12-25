@@ -62,11 +62,14 @@ test('stylesheet mounting is ref-counted and upgrades higher revisions in place'
 test('dist/styles.css is emitted and matches PROVIDER_UI_STYLES', async () => {
   const raw = await fs.readFile(path.join(rootDir, 'dist/styles.css'), 'utf8');
   assert.equal(raw, PROVIDER_UI_STYLES);
-  assert.equal(DSH_OFFICIAL_THEME_TOKENS.length, 37);
+  assert.equal(DSH_OFFICIAL_THEME_TOKENS.length, 40);
   assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--ds-font-family-code'));
   assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-alias-border-l3'));
   assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-alias-bg-mask-1'));
   assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-alias-bg-module-platform'));
+  assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-alias-interactive-bg-hover-danger'));
+  assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-alias-menu-group-header-fill'));
+  assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-alias-menu-icon'));
   assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-alias-scrollbar-bg-l2'));
   assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-alias-scrollbar-hover-l2'));
   assert.ok(DSH_OFFICIAL_THEME_TOKENS.includes('--dsw-alias-appearance-selected-fill'));

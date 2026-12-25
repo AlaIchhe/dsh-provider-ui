@@ -162,7 +162,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 32px;
+  min-height: var(--dpui-menu-row-h);
   border: 0;
   border-radius: var(--dpui-r-xs);
   padding: 2px 7px;
@@ -183,7 +183,7 @@
 
 @media (pointer: coarse) {
   .dp2-popover-item {
-    min-height: 44px;
+    min-height: var(--dpui-control-h);
   }
 }
 

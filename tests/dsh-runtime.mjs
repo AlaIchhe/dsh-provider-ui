@@ -23,9 +23,16 @@ import {
   registerQuotaNoticeSlot,
   registerTurnTailSlot,
 } from '../dist/adapters/dsh/index.js';
-import { useOptimisticSettings } from '../dist/core/index.js';
+import { PROVIDER_UI_STYLE_VERSION, useOptimisticSettings } from '../dist/core/index.js';
 import { useUi } from '../dist/context/index.js';
 import { Switch } from '../dist/primitives/basic/index.js';
+import {
+  MenuDivider,
+  MenuGroup,
+  MenuItem,
+  MenuRadioItem,
+  MenuSwitchItem,
+} from '../dist/primitives/menu/index.js';
 import { SettingsPage, SettingsRow } from '../dist/patterns/settings/index.js';
 import { ComposerQuotaPill, TurnUsageLine } from '../dist/patterns/quota/index.js';
 import { withDom } from './dom.mjs';
@@ -711,6 +718,150 @@ test('DSH Client: useOptimisticSettings + commitDshConfigForm optimistic update,
       releaseOwner?.();
       await act(async () => { unmount?.(); });
       await ctx.fiber.dispose();
+    }
+  });
+});
+
+test('DSH Client: Menu primitives satisfy ModelSelect DOM/ARIA/focus contracts and auto-mount styles without UiRoot', async () => {
+  await withDom(async ({ win, document }) => {
+    const renderer = loadRenderer(win);
+    const ctx = new Context();
+    const app = document.createElement('main');
+    document.body.append(app);
+    document.body.setAttribute('data-dpui-motion', 'reduced');
+    let unmount;
+    let releaseOwner;
+    const disposers = [];
+    const openedPanes = [];
+    let selectedTier = 'fast';
+    let cacheEnabled = false;
+
+    try {
+      disposers.push(
+        registerModelMenuOptionSlot(ctx, { id: 'demo-acct', order: 10 }, ({ locked, openPane }) =>
+          h(MenuItem, {
+            label: 'Account',
+            value: 'Work',
+            paneKey: 'demo-acct-pane',
+            disabled: locked,
+            onClick: () => openPane({ key: 'demo-acct-pane', title: 'Account' }),
+          }),
+        ),
+        registerModelMenuPaneSlot(ctx, { key: 'demo-acct-pane' }, ({ locked, dismiss }) =>
+          h(
+            MenuGroup,
+            { label: 'Routing', sticky: true },
+            h(MenuRadioItem, {
+              label: 'Fast',
+              checked: selectedTier === 'fast',
+              disabled: locked,
+              onClick: () => {
+                selectedTier = 'fast';
+                dismiss();
+              },
+            }),
+            h(MenuSwitchItem, {
+              label: 'Prompt cache',
+              checked: cacheEnabled,
+              disabled: locked,
+              onCheckedChange: (next) => {
+                cacheEnabled = next;
+              },
+            }),
+            h(MenuDivider),
+          ),
+        ),
+      );
+
+      ctx.provide('modules', { activeRecords: () => [], subscribeModules: () => () => {} });
+      ctx.plugin(renderer);
+      await settle();
+      const slots = ctx.slots;
+      const theme = source(makeThemeSnapshot('light', 1));
+      slots.provideRoot({ hooks: { theme }, props: { useMobile: () => false, useMediaQuery: () => false } });
+      const current = source({ ctx, key: 'S-menu', props: { sessionId: 'S-menu' }, hooks: {}, keyedHooks: {} });
+      slots.installScope('session', { current, bindingSource: () => current, renderArea: () => null });
+      ctx.provide('theme', { getTheme: theme.getSnapshot });
+      ctx.provide('uiResponsive', {});
+      await settle();
+
+      const controls = {
+        locked: false,
+        dismiss: () => {},
+        reportFailure: () => {},
+      };
+      releaseOwner = slots.register(
+        {
+          name: 'root',
+          children: {
+            'conversation.input.model.options': { kind: 'list', scope: 'session' },
+            'conversation.input.model.pane': { kind: 'keyed', scope: 'session' },
+          },
+        },
+        ({ renderSlot }) =>
+          h(
+            'div',
+            null,
+            h(
+              'div',
+              { id: 'model-root-menu', role: 'menu' },
+              renderSlot('conversation.input.model.options', {
+                ...controls,
+                openPane: (pane) => openedPanes.push(pane),
+              }),
+            ),
+            h(
+              'div',
+              { id: 'model-detail-pane', role: 'group' },
+              renderSlot('conversation.input.model.pane', controls, { entryKey: 'demo-acct-pane' }),
+            ),
+          ),
+      );
+
+      await act(async () => {
+        unmount = ctx.uiRenderer.mount(app);
+      });
+
+      // 1. Stylesheet auto-mounts even though neither slot wrapped in <UiRoot>
+      assert.equal(
+        document.head.querySelectorAll(`style[data-dpui-style="${PROVIDER_UI_STYLE_VERSION}"]`).length,
+        1,
+      );
+      assert.equal(app.querySelector('[data-dpui]'), null, 'no extra UiRoot wrapper div inside model menu');
+
+      // 2. Exact DSH ModelSelect arrow-key traversal & pane focus-return queries must match
+      const dshMenuSelector =
+        'button[role="menuitem"]:not([disabled]), button[role="menuitemradio"]:not([disabled]), button[role="switch"]:not([disabled])';
+      const rootMenu = app.querySelector('#model-root-menu');
+      const rootRows = [...rootMenu.querySelectorAll(dshMenuSelector)];
+      assert.equal(rootRows.length, 1);
+      assert.equal(rootRows[0].dataset.modelMenuPane, 'demo-acct-pane');
+
+      await act(async () => rootRows[0].click());
+      assert.deepEqual(openedPanes, [{ key: 'demo-acct-pane', title: 'Account' }]);
+
+      const detailPane = app.querySelector('#model-detail-pane');
+      assert.ok(detailPane.querySelector('[data-menu-group] [data-menu-group-heading]'));
+      const detailRows = [...detailPane.querySelectorAll(dshMenuSelector)];
+      assert.deepEqual(
+        detailRows.map((el) => el.getAttribute('role')),
+        ['menuitemradio', 'switch'],
+      );
+
+      await act(async () => detailRows[1].click());
+      assert.equal(cacheEnabled, true);
+    } finally {
+      for (const dispose of disposers.reverse()) dispose();
+      releaseOwner?.();
+      await act(async () => {
+        unmount?.();
+      });
+      await ctx.fiber.dispose();
+      assert.equal(
+        document.head.querySelectorAll(`style[data-dpui-style="${PROVIDER_UI_STYLE_VERSION}"]`).length,
+        0,
+        'ref-counted stylesheet cleans up completely after host teardown',
+      );
     }
   });
 });

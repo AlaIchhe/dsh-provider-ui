@@ -306,7 +306,7 @@ export function apply(ctx: DshClientContext) {
 
 > **自动中英语言跟随**：`dsh-provider-ui` 内置英文（`DEFAULT_UI_MESSAGES`）与简体中文（`ZH_CN_UI_MESSAGES`）两套完整默认文案，`UiProvider` / `UiRoot` 会自动跟随宿主 `<html lang>` 动态切换（也可通过 `UiProvider` 的 `locale` 属性显式指定），仅在需要定制个别文案时才需传入 `messages`。
 
-> **表单与列表交互细节**：`ModelList` 支持首次加载骨架（`loading`）、搜索时自动临时展开折叠分组、`Escape` 清空搜索以及可选 `showEnabledFilter`（仅看已启用）；`SecretInput` 默认关闭自动填充与拼写检查并支持 `hideOnBlur`；`useCommittedInput` 支持 `trim` 自动去除首尾空白；`Notice` 支持 `dismissible` 可关闭；`SettingsTabs` 支持非受控 `defaultValue`；`Popover` 支持打开自动聚焦与 `PopoverItem` 上下/`Home`/`End` 键盘导航；`ComposerQuotaPill` 支持 `compact="auto"`（移动端自动收起文字）或 `compact` 紧凑模式，以及 `onOpenSettings` 弹层直达设置入口。
+> **表单与列表交互细节**：`ModelList` 支持首次加载骨架（`loading`）、搜索时自动临时展开折叠分组、`Escape` 清空搜索以及可选 `showEnabledFilter`（仅看已启用）；`SecretInput` 采用弹性控制盒布局（`className`/`style` 直接作用于外层容器，默认关闭自动填充与拼写检查并支持 `hideOnBlur`）；`Row` 内的 `TextInput` / `SecretInput` / `Select` / `Field` 自动以零优先级弹性自适应单行排列（支持 `align` 对齐）；全库控件共享 `--dpui-control-h` / `--dpui-menu-row-h` 高度令牌，桌面端与触屏端（44px）天然等高；`Notice` 原生支持 `icon`、`title`、`action` 与 `dismissible`；公开 `Text` 与 `EmptyState` 原语替代对内部 `.dp2-*` 类的直接依赖；`MenuGroup` / `MenuItem`（支持 `paneKey` 自动绑定 `data-model-menu-pane` 焦点回退）/ `MenuRadioItem` / `MenuSwitchItem` / `MenuDivider` 与 DSH 模型选择器菜单原生对齐，并在 `Popover` 中同样支持键盘方向键导航；`useCommittedInput` 支持 `trim` 自动去除首尾空白；`SettingsTabs` 支持非受控 `defaultValue`；`ComposerQuotaPill` 支持 `compact="auto"`（移动端自动收起文字）或 `compact` 紧凑模式，以及 `onOpenSettings` 弹层直达设置入口。
 
 > **生命周期说明**：`registerProviderSettings` 与 `registerComposerQuotaSlot` 均内部使用 `ctx.inject(['slots', 'theme', 'uiResponsive'], ...)` 和 `slots.inject(...)`，自动处理热重载与卸载清理；返回值是标准的 `Disposer`（`() => void`），可直接保存或在插件停用时调用。
 

@@ -2,7 +2,8 @@
 .dp2-button,
 .dp2-input,
 .dp2-textarea,
-.dp2-select {
+.dp2-select,
+.dp2-secret-input {
   color: var(--dpui-text);
   background: var(--dpui-plate);
   border: 1px solid var(--dpui-border);
@@ -25,7 +26,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: var(--dpui-control-h);
   padding: 6px 11px;
   line-height: 18px;
   font-weight: 500;
@@ -35,19 +36,19 @@
 }
 
 .dp2-button[data-size="sm"] {
-  min-height: 28px;
+  min-height: var(--dpui-control-h-sm);
   padding: 4px 10px;
   font-size: var(--dpui-fs-xs);
   border-radius: var(--dpui-r-sm);
 }
 
 .dp2-button[data-icon-only="true"] {
-  width: 32px;
+  width: var(--dpui-control-h);
   padding: 0;
 }
 
 .dp2-button[data-icon-only="true"][data-size="sm"] {
-  width: 28px;
+  width: var(--dpui-control-h-sm);
 }
 
 @media (hover: hover) {
@@ -234,20 +235,22 @@
 .dp2-select {
   width: 100%;
   min-width: 0;
-  min-height: 32px;
+  min-height: var(--dpui-control-h);
   padding: 6px 10px;
   line-height: 18px;
 }
 
 .dp2-input::placeholder,
-.dp2-textarea::placeholder {
+.dp2-textarea::placeholder,
+.dp2-secret-input-field::placeholder {
   color: var(--dpui-caption);
   opacity: 1;
 }
 
 .dp2-input:focus-visible,
 .dp2-textarea:focus-visible,
-.dp2-select:focus-visible {
+.dp2-select:focus-visible,
+.dp2-secret-input:has(> .dp2-secret-input-field:focus-visible) {
   border-color: var(--dpui-accent);
   box-shadow: 0 0 0 2px var(--dpui-focus-ring);
   outline: none;
@@ -255,7 +258,8 @@
 
 .dp2-input:disabled,
 .dp2-textarea:disabled,
-.dp2-select:disabled {
+.dp2-select:disabled,
+.dp2-secret-input[data-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.55;
 }
@@ -266,33 +270,45 @@
   resize: vertical;
 }
 
-.dp2-select-wrap {
-  position: relative;
-  display: inline-flex;
-  width: 100%;
-  min-width: 0;
-}
-
 .dp2-select {
+  height: var(--dpui-control-h);
+  padding: 0 26px 0 10px;
   cursor: pointer;
-  padding-right: 26px;
 }
 
 .dp2-secret-input {
-  position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  gap: 4px;
   width: 100%;
   min-width: 0;
+  min-height: var(--dpui-control-h);
+  padding: 0 4px 0 10px;
 }
 
 .dp2-secret-input-field {
-  padding-right: 60px;
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  padding: 6px 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 18px;
+  outline: none;
+}
+
+.dp2-secret-input-field:focus-visible {
+  outline: none;
+}
+
+.dp2-secret-input-field:disabled {
+  cursor: not-allowed;
 }
 
 .dp2-secret-input-toggle {
-  position: absolute;
-  right: 4px;
+  flex: none;
   border: 0;
   border-radius: var(--dpui-r-xs);
   padding: 3px 7px;
@@ -300,6 +316,8 @@
   color: var(--dpui-muted);
   font: inherit;
   font-size: var(--dpui-fs-xs);
+  line-height: 1.4;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dpui-dur-feedback) var(--dpui-ease), color var(--dpui-dur-feedback) var(--dpui-ease);
 }
@@ -349,9 +367,7 @@
   line-height: 1.45;
 }
 
-.dp2-field[data-invalid="true"] .dp2-input,
-.dp2-field[data-invalid="true"] .dp2-textarea,
-.dp2-field[data-invalid="true"] .dp2-select {
+.dp2-field[data-invalid="true"] :where(.dp2-input, .dp2-textarea, .dp2-select, .dp2-secret-input) {
   border-color: var(--dpui-error);
 }
 
@@ -395,7 +411,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 28px;
+  min-height: var(--dpui-control-h-sm);
   padding: 3px 10px;
   border: 1px solid var(--dpui-border);
   border-radius: var(--dpui-r-sm);
@@ -444,8 +460,9 @@
 
 .dp2-notice {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   padding: 10px 12px;
   border-radius: var(--dpui-r-sm);
   border: 1px solid var(--dpui-border);
@@ -453,6 +470,10 @@
   color: var(--dpui-text);
   font-size: var(--dpui-fs-sm);
   line-height: 1.48;
+}
+
+.dp2-notice[data-has-title="true"] {
+  align-items: flex-start;
 }
 
 .dp2-notice[data-kind="ok"] {
@@ -475,9 +496,44 @@
   background: color-mix(in srgb, var(--dpui-accent) 8%, transparent);
 }
 
+.dp2-notice-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--dpui-muted);
+}
+
+.dp2-notice[data-kind="ok"] .dp2-notice-icon { color: var(--dpui-success); }
+.dp2-notice[data-kind="warn"] .dp2-notice-icon { color: var(--dpui-warning); }
+.dp2-notice[data-kind="error"] .dp2-notice-icon { color: var(--dpui-error); }
+.dp2-notice[data-kind="busy"] .dp2-notice-icon { color: var(--dpui-accent); }
+
 .dp2-notice-body {
-  flex: 1 1 auto;
+  flex: 1 1 180px;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dp2-notice-title {
+  color: var(--dpui-text);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.dp2-notice-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dp2-notice-actions {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .dp2-notice-dismiss {
@@ -555,6 +611,115 @@
   word-break: break-word;
 }
 
+/* Typography & EmptyState */
+.dp2-text {
+  margin: 0;
+  color: var(--dpui-text);
+  font-size: var(--dpui-fs-sm);
+  line-height: 1.48;
+}
+
+.dp2-text[data-size="xs"] {
+  font-size: var(--dpui-fs-xs);
+  line-height: 1.45;
+}
+
+.dp2-text[data-size="md"] {
+  font-size: var(--dpui-fs-md);
+  line-height: 1.5;
+}
+
+.dp2-text[data-size="lg"] {
+  font-size: var(--dpui-fs-lg);
+  line-height: 1.45;
+}
+
+.dp2-text[data-tone="muted"] { color: var(--dpui-muted); }
+.dp2-text[data-tone="subtle"] { color: var(--dpui-subtle); }
+.dp2-text[data-tone="caption"] { color: var(--dpui-caption); }
+.dp2-text[data-tone="brand"] { color: var(--dpui-accent); }
+.dp2-text[data-tone="ok"] { color: var(--dpui-success); }
+.dp2-text[data-tone="warn"] { color: var(--dpui-warning); }
+.dp2-text[data-tone="error"] { color: var(--dpui-error); }
+
+.dp2-text[data-weight="normal"] { font-weight: 400; }
+.dp2-text[data-weight="medium"] { font-weight: 500; }
+.dp2-text[data-weight="semibold"] { font-weight: 600; }
+
+.dp2-text[data-mono="true"] {
+  font-family: var(--dpui-font-mono);
+}
+
+.dp2-text[data-truncate="true"] {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dp2-text[data-wrap="anywhere"] {
+  overflow-wrap: anywhere;
+}
+
+.dp2-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 24px 16px;
+}
+
+.dp2-empty-state[data-surface="card"] {
+  border: 1px solid var(--dpui-border);
+  border-radius: var(--dpui-r-md);
+  background: var(--dpui-card);
+}
+
+.dp2-empty-state[data-align="start"] {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.dp2-empty-state[data-compact="true"] {
+  padding: 16px 14px;
+  gap: 6px;
+}
+
+.dp2-empty-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dpui-subtle);
+}
+
+.dp2-empty-state-title {
+  margin: 0;
+  color: var(--dpui-text);
+  font-size: var(--dpui-fs-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.dp2-empty-state-desc {
+  margin: 0;
+  max-width: 44ch;
+  color: var(--dpui-muted);
+  font-size: var(--dpui-fs-xs);
+  line-height: 1.5;
+}
+
+.dp2-empty-state-action {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
 /* Layout helpers */
 .dp2-stack {
   display: flex;
@@ -571,12 +736,27 @@
   min-width: 0;
 }
 
+.dp2-row[data-align="start"] { align-items: flex-start; }
+.dp2-row[data-align="end"] { align-items: flex-end; }
+.dp2-row[data-align="stretch"] { align-items: stretch; }
+.dp2-row[data-align="baseline"] { align-items: baseline; }
+
 .dp2-row-between {
   justify-content: space-between;
 }
 
 .dp2-row-nowrap {
   flex-wrap: nowrap;
+}
+
+.dp2-row > :where(.dp2-input, .dp2-select, .dp2-select-wrap, .dp2-secret-input, .dp2-field) {
+  flex: 1 1 var(--dp2-row-field-min, 180px);
+  width: auto;
+  min-width: 0;
+}
+
+.dp2-row.dp2-row-nowrap > :where(.dp2-input, .dp2-select, .dp2-select-wrap, .dp2-secret-input, .dp2-field) {
+  flex-basis: 0;
 }
 
 .dp2-grid {
@@ -605,12 +785,8 @@
 @media (pointer: coarse) {
   .dp2-input,
   .dp2-textarea,
-  .dp2-select {
+  .dp2-select,
+  .dp2-secret-input-field {
     font-size: 16px;
-    min-height: 44px;
-  }
-
-  .dp2-button:not([data-size="sm"]) {
-    min-height: 40px;
   }
 }

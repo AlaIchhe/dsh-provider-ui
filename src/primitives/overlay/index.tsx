@@ -245,9 +245,11 @@ export function Popover({
     if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) {
       return;
     }
-    const items = Array.from(panel.querySelectorAll<HTMLButtonElement>('.dp2-popover-item:not(:disabled)')).filter(
-      (node) => !node.closest('[inert]') && !node.hidden,
-    );
+    const items = Array.from(
+      panel.querySelectorAll<HTMLButtonElement>(
+        '.dp2-popover-item:not(:disabled), button[role="menuitem"]:not(:disabled), button[role="menuitemradio"]:not(:disabled), button[role="switch"]:not(:disabled)',
+      ),
+    ).filter((node) => !node.closest('[inert]') && !node.hidden);
     if (items.length === 0) return;
     event.preventDefault();
     const currentIndex = active ? items.indexOf(active as HTMLButtonElement) : -1;

@@ -2,8 +2,10 @@ import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createDocumentPortal } from '@deepseek-ai/dsh-client-ui-renderer/src/client/document-portal.tsx';
 import {
-  Button, ComposerQuotaPill, Modal, ModelList, PopoverItem, SettingsPage, SettingsRow,
-  SettingsTabs, Switch, Tag, UiProvider, overlayRegistrySize,
+  Button, ComposerQuotaPill, EmptyState, MenuDivider, MenuGroup, MenuItem, MenuRadioItem,
+  MenuSwitchItem, Modal, ModelList, Notice, PopoverItem, Row, SecretInput, Select,
+  SettingsPage, SettingsRow, SettingsTabs, Switch, Tag, Text, TextInput, UiProvider,
+  overlayRegistrySize,
 } from 'dsh-provider-ui';
 
 const DocumentPortal = createDocumentPortal(document);
@@ -51,7 +53,33 @@ function BrowserHarness() {
                 onRefresh={() => undefined}
               />
             ) },
-            { id: 'quota', label: 'Quota', content: 'Quota content' },
+            { id: 'quota', label: 'Quota', content: (
+              <div id="layout-showcase" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <Row id="inline-controls-row">
+                  <TextInput id="row-text" defaultValue="https://api.example.com" />
+                  <SecretInput id="row-secret" style={{ flex: 'none', width: 200 }} defaultValue="sk-123" />
+                  <Select id="row-select" style={{ flex: 'none', width: 110 }} defaultValue="v1">
+                    <option value="v1">v1</option>
+                  </Select>
+                  <Button id="row-save" variant="primary">Save</Button>
+                </Row>
+                <Notice id="action-notice" kind="error" action={<Button size="sm">Retry</Button>} dismissible>
+                  Failed to sync quota.
+                </Notice>
+                <EmptyState
+                  title="No quota records"
+                  description={<Text size="xs" tone="muted">Refresh to load usage.</Text>}
+                />
+                <div id="menu-showcase" role="menu">
+                  <MenuGroup label="Account">
+                    <MenuItem label="Active account" value="Work" paneKey="acct" />
+                    <MenuRadioItem label="Default tier" checked />
+                    <MenuSwitchItem label="Fast mode" checked />
+                  </MenuGroup>
+                  <MenuDivider />
+                </div>
+              </div>
+            ) },
             { id: 'advanced', label: 'Advanced', content: 'Advanced content' },
           ]} />
         </SettingsPage>

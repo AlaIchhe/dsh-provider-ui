@@ -10,6 +10,7 @@ const layerFiles = {
   base: ['src/primitives/styles/base.css'],
   components: [
     'src/primitives/basic/basic.css',
+    'src/primitives/menu/menu.css',
     'src/primitives/navigation/navigation.css',
     'src/primitives/overlay/overlay.css',
     'src/patterns/settings/settings.css',

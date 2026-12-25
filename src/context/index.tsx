@@ -88,6 +88,7 @@ export function UiProvider({
   messages,
   children,
 }: UiProviderProps) {
+  useInsertionEffect(() => mountProviderUiStyles(), []);
   const parent = useContext(UiContext);
   const isRootProvider = parent === defaultContext;
   const shouldDetectLocale = locale === undefined && parent.locale === undefined;

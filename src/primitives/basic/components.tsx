@@ -175,6 +175,10 @@ export interface SecretInputProps extends Omit<TextInputProps, 'type'> {
   readonly hideLabel?: React.ReactNode;
   /** Re-mask the input automatically when focus leaves both the field and toggle button. */
   readonly hideOnBlur?: boolean;
+  /** Optional class applied directly to the inner `<input>` element (`className` targets the outer control box). */
+  readonly inputClassName?: string;
+  /** Optional style applied directly to the inner `<input>` element (`style` targets the outer control box). */
+  readonly inputStyle?: React.CSSProperties;
 }
 
 export function SecretInput({
@@ -184,6 +188,9 @@ export function SecretInput({
   autoComplete = 'off',
   spellCheck = false,
   className,
+  style,
+  inputClassName,
+  inputStyle,
   disabled,
   ref,
   ...rest
@@ -197,7 +204,8 @@ export function SecretInput({
 
   return (
     <span
-      className="dp2-secret-input"
+      className={join('dp2-secret-input', className)}
+      style={style}
       data-disabled={disabled ? 'true' : undefined}
       onBlur={(event) => {
         if (hideOnBlur && visible && !event.currentTarget.contains(event.relatedTarget as Node | null)) {
@@ -212,7 +220,8 @@ export function SecretInput({
         autoComplete={autoComplete}
         spellCheck={spellCheck}
         type={visible ? 'text' : 'password'}
-        className={join('dp2-input', 'dp2-secret-input-field', className)}
+        className={join('dp2-secret-input-field', inputClassName)}
+        style={inputStyle}
       />
       <button
         type="button"
@@ -237,11 +246,7 @@ export function Textarea({ className, ref, ...rest }: TextareaProps) {
 export interface SelectProps extends React.ComponentPropsWithRef<'select'> {}
 
 export function Select({ className, ref, ...rest }: SelectProps) {
-  return (
-    <span className="dp2-select-wrap">
-      <select {...rest} ref={ref} className={join('dp2-select', className)} />
-    </span>
-  );
+  return <select {...rest} ref={ref} className={join('dp2-select', className)} />;
 }
 
 export interface FieldProps extends React.HTMLAttributes<HTMLElement> {
@@ -342,8 +347,14 @@ export function StatusDot({ tone = 'idle', className, ...rest }: StatusDotProps)
 
 export type NoticeKind = 'info' | 'ok' | 'warn' | 'error' | 'busy';
 
-export interface NoticeProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface NoticeProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
   readonly kind?: NoticeKind;
+  /** Optional leading icon rendered beside the notice body. */
+  readonly icon?: React.ReactNode;
+  /** Optional heading rendered above the body content. */
+  readonly title?: React.ReactNode;
+  /** Optional trailing action slot (e.g. Retry button) aligned with the dismiss button. */
+  readonly action?: React.ReactNode;
   /** Render a compact dismiss button. Uncontrolled when `onDismiss` is omitted. */
   readonly dismissible?: boolean;
   readonly onDismiss?: () => void;
@@ -352,6 +363,9 @@ export interface NoticeProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Notice({
   kind = 'info',
+  icon,
+  title,
+  action,
   dismissible = false,
   onDismiss,
   dismissLabel,
@@ -366,33 +380,44 @@ export function Notice({
 
   const resolvedDismissLabel = dismissLabel ?? messages.dismiss;
   const resolvedDismissAria = toAriaLabel(dismissLabel, messages.dismiss);
+  const hasActions = action !== undefined || dismissible;
 
   return (
     <div
       {...rest}
       className={join('dp2-notice', className)}
       data-kind={kind}
+      data-has-title={title !== undefined ? 'true' : undefined}
       data-dismissible={dismissible ? 'true' : undefined}
       role={role ?? (kind === 'error' ? 'alert' : 'status')}
     >
-      {dismissible ? (
-        <>
-          <div className="dp2-notice-body">{children}</div>
-          <button
-            type="button"
-            className="dp2-notice-dismiss"
-            aria-label={resolvedDismissAria}
-            onClick={() => {
-              if (!onDismiss) setDismissed(true);
-              onDismiss?.();
-            }}
-          >
-            <span aria-hidden="true">{resolvedDismissLabel}</span>
-          </button>
-        </>
-      ) : (
-        children
-      )}
+      {icon !== undefined ? (
+        <span className="dp2-notice-icon" aria-hidden="true">
+          {icon}
+        </span>
+      ) : null}
+      <div className="dp2-notice-body">
+        {title !== undefined ? <div className="dp2-notice-title">{title}</div> : null}
+        {children !== undefined ? <div className="dp2-notice-content">{children}</div> : null}
+      </div>
+      {hasActions ? (
+        <div className="dp2-notice-actions">
+          {action}
+          {dismissible ? (
+            <button
+              type="button"
+              className="dp2-notice-dismiss"
+              aria-label={resolvedDismissAria}
+              onClick={() => {
+                if (!onDismiss) setDismissed(true);
+                onDismiss?.();
+              }}
+            >
+              <span aria-hidden="true">{resolvedDismissLabel}</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -492,6 +517,96 @@ export function KeyValueRow({ label, value, className, ...rest }: KeyValueRowPro
   );
 }
 
+export type TextTone = 'default' | 'muted' | 'subtle' | 'caption' | 'brand' | 'ok' | 'warn' | 'error';
+export type TextSize = 'xs' | 'sm' | 'md' | 'lg';
+export type TextWeight = 'normal' | 'medium' | 'semibold';
+export type TextElement = 'span' | 'p' | 'div' | 'strong' | 'code' | 'label';
+
+export interface TextProps extends React.HTMLAttributes<HTMLElement> {
+  readonly as?: TextElement;
+  readonly size?: TextSize;
+  readonly tone?: TextTone;
+  readonly weight?: TextWeight;
+  readonly mono?: boolean;
+  readonly truncate?: boolean;
+  readonly wrap?: 'normal' | 'anywhere';
+  readonly htmlFor?: string;
+}
+
+export function Text({
+  as = 'span',
+  size = 'sm',
+  tone = 'default',
+  weight,
+  mono = false,
+  truncate = false,
+  wrap,
+  htmlFor,
+  className,
+  ...rest
+}: TextProps) {
+  const Component = as as React.ElementType;
+  return (
+    <Component
+      {...rest}
+      htmlFor={as === 'label' ? htmlFor : undefined}
+      className={join('dp2-text', className)}
+      data-size={size}
+      data-tone={tone !== 'default' ? tone : undefined}
+      data-weight={weight}
+      data-mono={mono ? 'true' : undefined}
+      data-truncate={truncate ? 'true' : undefined}
+      data-wrap={wrap}
+    />
+  );
+}
+
+export type EmptyStateSurface = 'card' | 'plain';
+export type EmptyStateAlign = 'center' | 'start';
+
+export interface EmptyStateProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
+  readonly icon?: React.ReactNode;
+  readonly title: React.ReactNode;
+  readonly description?: React.ReactNode;
+  readonly action?: React.ReactNode;
+  /** Visual container style. Defaults to `'card'`. */
+  readonly surface?: EmptyStateSurface;
+  /** Content alignment. Defaults to `'center'`. */
+  readonly align?: EmptyStateAlign;
+  readonly compact?: boolean;
+}
+
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+  surface = 'card',
+  align = 'center',
+  compact = false,
+  className,
+  ...rest
+}: EmptyStateProps) {
+  return (
+    <div
+      {...rest}
+      className={join('dp2-empty-state', className)}
+      data-surface={surface}
+      data-align={align}
+      data-compact={compact ? 'true' : undefined}
+    >
+      {icon !== undefined ? (
+        <span className="dp2-empty-state-icon" aria-hidden="true">
+          {icon}
+        </span>
+      ) : null}
+      <div className="dp2-empty-state-title">{title}</div>
+      {description !== undefined ? <p className="dp2-empty-state-desc">{description}</p> : null}
+      {action !== undefined ? <div className="dp2-empty-state-action">{action}</div> : null}
+    </div>
+  );
+}
+
 export interface StackProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly gap?: string;
 }
@@ -506,17 +621,29 @@ export function Stack({ gap, className, style, ...rest }: StackProps) {
   );
 }
 
+export type RowAlign = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
+
 export interface RowProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly gap?: string;
   readonly between?: boolean;
   readonly wrap?: boolean;
+  readonly align?: RowAlign;
 }
 
-export function Row({ gap, between = false, wrap = true, className, style, ...rest }: RowProps) {
+export function Row({
+  gap,
+  between = false,
+  wrap = true,
+  align,
+  className,
+  style,
+  ...rest
+}: RowProps) {
   return (
     <div
       {...rest}
       className={join('dp2-row', between && 'dp2-row-between', !wrap && 'dp2-row-nowrap', className)}
+      data-align={align && align !== 'center' ? align : undefined}
       style={{ ...style, ...(gap ? ({ '--dp2-row-gap': gap } as React.CSSProperties) : undefined) }}
     />
   );

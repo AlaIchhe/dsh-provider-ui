@@ -8,6 +8,7 @@ import {
   Chip,
   CodeBlock,
   ConfirmButton,
+  EmptyState,
   Field,
   Grid,
   KeyValueRow,
@@ -19,6 +20,7 @@ import {
   StatusDot,
   Switch,
   Tag,
+  Text,
   TextInput,
   Textarea,
   UiProvider,
@@ -281,5 +283,110 @@ test('SecretInput defaults autoComplete/spellCheck, supports hideOnBlur, and Not
       container.querySelector('.dp2-key-value-value').getAttribute('title'),
       'https://very-long.example/v1',
     );
+  });
+});
+
+test('SecretInput routes layout style/className to outer box, Select renders direct element, and Row supports align', async () => {
+  await withDom(async ({ container, root }) => {
+    await act(async () =>
+      root.render(
+        React.createElement(
+          Row,
+          { align: 'end', wrap: false },
+          React.createElement(SecretInput, {
+            className: 'outer-secret',
+            style: { width: '220px' },
+            inputClassName: 'inner-secret',
+            defaultValue: 'sk-1',
+          }),
+          React.createElement(
+            Select,
+            { className: 'direct-select', style: { width: '140px' }, defaultValue: 'a' },
+            React.createElement('option', { value: 'a' }, 'A'),
+          ),
+        ),
+      ),
+    );
+
+    const row = container.querySelector('.dp2-row');
+    assert.equal(row.getAttribute('data-align'), 'end');
+    assert.ok(row.classList.contains('dp2-row-nowrap'));
+
+    const secretWrap = container.querySelector('.dp2-secret-input');
+    assert.ok(secretWrap.classList.contains('outer-secret'));
+    assert.equal(secretWrap.style.width, '220px');
+    const secretInput = secretWrap.querySelector('input');
+    assert.ok(secretInput.classList.contains('inner-secret'));
+    assert.equal(secretInput.classList.contains('outer-secret'), false);
+
+    // Select renders a direct <select> without an extra wrapper span
+    const select = container.querySelector('select.dp2-select');
+    assert.equal(select.parentElement, row);
+    assert.ok(select.classList.contains('direct-select'));
+    assert.equal(select.style.width, '140px');
+  });
+});
+
+test('Text, EmptyState, and Notice (icon, title, action, dismissible) render semantic structure', async () => {
+  await withDom(async ({ container, root }) => {
+    let retried = 0;
+    await act(async () =>
+      root.render(
+        React.createElement(
+          Stack,
+          null,
+          React.createElement(
+            Text,
+            { as: 'p', size: 'xs', tone: 'muted', weight: 'medium', mono: true, truncate: true },
+            'sk-123456',
+          ),
+          React.createElement(EmptyState, {
+            icon: React.createElement('span', { className: 'ic' }, 'o'),
+            title: 'No accounts yet',
+            description: 'Add a provider credential to get started.',
+            action: React.createElement(Button, { size: 'sm' }, 'Add account'),
+            surface: 'plain',
+            align: 'start',
+            compact: true,
+          }),
+          React.createElement(
+            Notice,
+            {
+              kind: 'error',
+              icon: React.createElement('span', { className: 'err-ic' }, '!'),
+              title: 'Connection failed',
+              action: React.createElement(Button, { size: 'sm', onClick: () => { retried += 1; } }, 'Retry'),
+              dismissible: true,
+            },
+            'Timeout reaching upstream.',
+          ),
+        ),
+      ),
+    );
+
+    const text = container.querySelector('p.dp2-text');
+    assert.equal(text.getAttribute('data-size'), 'xs');
+    assert.equal(text.getAttribute('data-tone'), 'muted');
+    assert.equal(text.getAttribute('data-weight'), 'medium');
+    assert.equal(text.getAttribute('data-mono'), 'true');
+    assert.equal(text.getAttribute('data-truncate'), 'true');
+
+    const empty = container.querySelector('.dp2-empty-state');
+    assert.equal(empty.getAttribute('data-surface'), 'plain');
+    assert.equal(empty.getAttribute('data-align'), 'start');
+    assert.equal(empty.getAttribute('data-compact'), 'true');
+    assert.equal(empty.querySelector('.dp2-empty-state-title').textContent, 'No accounts yet');
+    assert.equal(empty.querySelector('.dp2-empty-state-desc').textContent, 'Add a provider credential to get started.');
+    assert.equal(empty.querySelector('.dp2-empty-state-action button').textContent, 'Add account');
+
+    const notice = container.querySelector('.dp2-notice');
+    assert.equal(notice.getAttribute('data-has-title'), 'true');
+    assert.equal(notice.querySelector('.dp2-notice-icon .err-ic').textContent, '!');
+    assert.equal(notice.querySelector('.dp2-notice-title').textContent, 'Connection failed');
+    assert.equal(notice.querySelector('.dp2-notice-content').textContent, 'Timeout reaching upstream.');
+    const actionBtn = notice.querySelector('.dp2-notice-actions .dp2-button');
+    await act(async () => actionBtn.click());
+    assert.equal(retried, 1);
+    assert.ok(notice.querySelector('.dp2-notice-actions .dp2-notice-dismiss'));
   });
 });

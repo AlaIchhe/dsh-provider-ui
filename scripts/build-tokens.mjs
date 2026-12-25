@@ -23,6 +23,14 @@ const rootEntries = [
   ...Object.entries(spec.motion.scales).map(([k, v]) => [`--dpui-scale-${k}`, v]),
   ...Object.entries(spec.motion.blurs).map(([k, v]) => [`--dpui-blur-${k}`, v]),
   ...Object.entries(spec.layers).map(([k, v]) => [`--dpui-layer-${k}`, String(v)]),
+  ['--dpui-control-h', spec.controls.height],
+  ['--dpui-control-h-sm', spec.controls.heightSm],
+  ['--dpui-menu-row-h', spec.controls.menuRowHeight],
+];
+
+const coarseControlEntries = [
+  ['--dpui-control-h', spec.controls.coarseHeight],
+  ['--dpui-control-h-sm', spec.controls.coarseHeightSm],
 ];
 
 // Body-level tokens that resolve against official DSH --dsw-* / --ds-* tokens
@@ -46,6 +54,12 @@ const css = [
   '/* AUTO-GENERATED FROM src/tokens/tokens.json — DO NOT EDIT DIRECTLY */',
   ':where(:root, :host) {',
   decls(rootEntries),
+  '}',
+  '',
+  '@media (pointer: coarse) {',
+  '  :where(:root, :host) {',
+  ...coarseControlEntries.map(([key, value]) => `    ${key}: ${value};`),
+  '  }',
   '}',
   '',
   ':where(body, :host) {',

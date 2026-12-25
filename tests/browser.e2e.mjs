@@ -227,10 +227,39 @@ async function run() {
     assert.ok(narrow.xDiff < 0.5, `Narrow pill x diff too large: ${narrow.xDiff}`);
     assert.ok(narrow.yDiff < 0.5, `Narrow pill y diff too large: ${narrow.yDiff}`);
 
-    // Restore wide container & General tab
+    // Restore wide container & verify inline Row controls + unified control heights + Menu rows in Quota tab
     await page.evaluate(() => {
       document.getElementById('shell').style.width = '680px';
     });
+    await page.click('[role="tab"]:has-text("Quota")');
+    const inlineRowReport = await page.evaluate(() => {
+      const text = document.getElementById('row-text').getBoundingClientRect();
+      const secretBox = document.querySelector('#inline-controls-row .dp2-secret-input').getBoundingClientRect();
+      const select = document.getElementById('row-select').getBoundingClientRect();
+      const btn = document.getElementById('row-save').getBoundingClientRect();
+      const menuItem = document.querySelector('#menu-showcase .dp2-menu-item').getBoundingClientRect();
+      return {
+        singleLine:
+          Math.abs(text.top - btn.top) < 2 &&
+          Math.abs(secretBox.top - btn.top) < 2 &&
+          Math.abs(select.top - btn.top) < 2,
+        textH: Math.round(text.height),
+        secretH: Math.round(secretBox.height),
+        selectH: Math.round(select.height),
+        btnH: Math.round(btn.height),
+        secretW: Math.round(secretBox.width),
+        selectW: Math.round(select.width),
+        menuItemH: Math.round(menuItem.height),
+      };
+    });
+    assert.equal(inlineRowReport.singleLine, true, JSON.stringify(inlineRowReport));
+    assert.equal(inlineRowReport.textH, inlineRowReport.btnH, JSON.stringify(inlineRowReport));
+    assert.equal(inlineRowReport.secretH, inlineRowReport.btnH, JSON.stringify(inlineRowReport));
+    assert.equal(inlineRowReport.selectH, inlineRowReport.btnH, JSON.stringify(inlineRowReport));
+    assert.equal(inlineRowReport.secretW, 200, JSON.stringify(inlineRowReport));
+    assert.equal(inlineRowReport.selectW, 110, JSON.stringify(inlineRowReport));
+    assert.equal(inlineRowReport.menuItemH, 34, JSON.stringify(inlineRowReport));
+
     await page.click('[role="tab"]:has-text("General")');
 
     // 3. SettingsRow hairline dividers, disabled sub-row note legibility, and visual baseline invariants

@@ -23,6 +23,16 @@
   --dpui-layer-popover: 10000;
   --dpui-layer-modal: 10100;
   --dpui-layer-tooltip: 10200;
+  --dpui-control-h: 32px;
+  --dpui-control-h-sm: 28px;
+  --dpui-menu-row-h: 34px;
+}
+
+@media (pointer: coarse) {
+  :where(:root, :host) {
+    --dpui-control-h: 44px;
+    --dpui-control-h-sm: 36px;
+  }
 }
 
 :where(body, :host) {

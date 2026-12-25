@@ -1,6 +1,6 @@
 /* AUTO-GENERATED FROM src/tokens/tokens.json — DO NOT EDIT DIRECTLY */
 export const PROVIDER_UI_STYLE_VERSION = "v2" as const;
-export const PROVIDER_UI_STYLE_REVISION = "2026-12-25.3" as const;
+export const PROVIDER_UI_STYLE_REVISION = "2026-12-25.4" as const;
 
 export const DSH_OFFICIAL_THEME_TOKENS = [
   "--ds-font-family-code",
@@ -18,12 +18,15 @@ export const DSH_OFFICIAL_THEME_TOKENS = [
   "--dsw-alias-brand-primary",
   "--dsw-alias-interactive-bg-active",
   "--dsw-alias-interactive-bg-hover",
+  "--dsw-alias-interactive-bg-hover-danger",
   "--dsw-alias-label-caption",
   "--dsw-alias-label-on-color",
   "--dsw-alias-label-primary",
   "--dsw-alias-label-primary-foreground",
   "--dsw-alias-label-secondary",
   "--dsw-alias-label-tertiary",
+  "--dsw-alias-menu-group-header-fill",
+  "--dsw-alias-menu-icon",
   "--dsw-alias-scrollbar-bg-l2",
   "--dsw-alias-scrollbar-hover-l2",
   "--dsw-alias-state-business-primary",

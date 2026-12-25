@@ -33,7 +33,7 @@ Peer dependency: `react ^19.3.1`.
 | `dsh-provider-ui` | Full public API |
 | `dsh-provider-ui/core` | Tokens, `mountProviderUiStyles`, `motionMs`, overlay positioning & zoom, `useOptimisticSettings`, `useCommittedInput`, `useSettingsDraft` |
 | `dsh-provider-ui/context` | `UiProvider`, `UiRoot`, `useUi` |
-| `dsh-provider-ui/primitives` | `Button`, `ConfirmButton`, `Switch`, `TextInput`, `SecretInput`, `Textarea`, `Select`, `Field`, `Tag`, `Chip`, `StatusDot`, `Notice`, `CodeBlock`, `KeyValueRow`, `Stack`, `Row`, `Grid`, `Card`, `SegmentGroup`, `SegmentedControl`, `Popover`, `PopoverItem`, `PopoverDivider`, `Modal` |
+| `dsh-provider-ui/primitives` | `Button`, `ConfirmButton`, `Switch`, `TextInput`, `SecretInput`, `Textarea`, `Select`, `Field`, `Tag`, `Chip`, `StatusDot`, `Notice`, `CodeBlock`, `KeyValueRow`, `Text`, `EmptyState`, `Stack`, `Row`, `Grid`, `Card`, `MenuGroup`, `MenuItem`, `MenuRadioItem`, `MenuSwitchItem`, `MenuDivider`, `SegmentGroup`, `SegmentedControl`, `Popover`, `PopoverItem`, `PopoverDivider`, `Modal` |
 | `dsh-provider-ui/settings` | `SettingsPage`, `SettingsTabs`, `SettingsGroup`, `SettingsRow`, `PreviewCards`, `DirtyBar` |
 | `dsh-provider-ui/models` | `ModelList` |
 | `dsh-provider-ui/quota` | `QuotaProgressBar`, `SegmentedQuotaBar`, `ComposerQuotaPill`, `TurnUsageLine`, `resolveQuotaTone` |
