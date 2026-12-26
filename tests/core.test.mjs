@@ -452,3 +452,78 @@ test('useCommittedInput trims leading and trailing whitespace when trim is enabl
     assert.equal(latest.value, 'https://b.example');
   });
 });
+
+test('useSettingsDraft deduplicates identical concurrent saves and serializes newer edits', async () => {
+  await withDom(async ({ root }) => {
+    const calls = [];
+    const gates = [];
+    let latest;
+
+    function Harness({ source }) {
+      latest = useSettingsDraft({
+        source,
+        onSave: (draft) => {
+          calls.push(draft);
+          let resolve;
+          const promise = new Promise((r) => { resolve = r; });
+          gates.push({ resolve });
+          return promise;
+        },
+      });
+      return null;
+    }
+
+    await act(async () => { root.render(React.createElement(Harness, { source: { url: 'a' } })); });
+    await act(async () => { latest.patch({ url: 'b' }); });
+
+    let p1;
+    let p2;
+    await act(async () => {
+      p1 = latest.save();
+      p2 = latest.save();
+    });
+    assert.equal(calls.length, 1, 'identical concurrent save must be deduplicated');
+    assert.equal(p1, p2, 'deduplicated save returns the same in-flight promise');
+
+    // Editing while saving and triggering save again must serialize after the first save completes
+    let p3;
+    await act(async () => {
+      latest.patch({ url: 'c' });
+      p3 = latest.save();
+    });
+    assert.equal(calls.length, 1, 'newer save waits for the active save to settle');
+
+    await act(async () => {
+      gates[0].resolve();
+      assert.equal(await p1, true);
+    });
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[1], { url: 'c' });
+
+    await act(async () => {
+      gates[1].resolve();
+      assert.equal(await p3, true);
+    });
+    assert.equal(latest.saving, false);
+  });
+});
+
+test('useOptimisticSettings supports custom rejectedMessage', async () => {
+  await withDom(async ({ root }) => {
+    let state;
+    function Harness() {
+      state = useOptimisticSettings({
+        source: { enabled: false },
+        rejectedMessage: '版本冲突，已回滚',
+        onCommit: async () => false,
+      });
+      return null;
+    }
+    await act(async () => { root.render(React.createElement(Harness)); });
+    await act(async () => {
+      assert.equal(await state.setField('enabled', true), false);
+    });
+    assert.equal(state.value.enabled, false);
+    assert.match(String(state.errorOf('enabled')), /版本冲突，已回滚/);
+  });
+});

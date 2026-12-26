@@ -615,3 +615,60 @@ test('toDshSettingsPathOps and commitDshConfigForm map patches to DSH path ops a
     },
   ]);
 });
+
+test('bridge keeps UiProvider context stable across re-renders and forwards uiLocale separately from slot locale', async () => {
+  await withDom(async ({ root }) => {
+    const host = createFakeHost();
+    const contexts = [];
+    const stableClose = () => {};
+    const Portal = ({ children }) => React.createElement(React.Fragment, null, children);
+    const viewport = { width: 1200, height: 800 };
+    const useDocumentPortal = () => Portal;
+    const useDocumentViewport = () => viewport;
+    const useTheme = createSelectorHook(createThemeSnapshot('light'));
+    const useMobile = () => false;
+    const useMediaQuery = () => false;
+
+    function Observer() {
+      contexts.push(useUi());
+      return null;
+    }
+
+    const dispose = registerProviderSettings(
+      host.fakeCtx,
+      {
+        id: 'stable-ctx',
+        label: 'Stable',
+        locale: 'provider.ns',
+        uiLocale: 'zh-CN',
+        messages: () => ({ retry: '再试一次' }),
+      },
+      Observer,
+    );
+
+    try {
+      host.triggerReady();
+      const entry = host.registered.find((r) => r.options.name === SETTINGS_SECTION_SLOT);
+      assert.equal(entry.options.locale, 'provider.ns');
+      const slotProps = {
+        close: stableClose,
+        useDocumentPortal,
+        useDocumentViewport,
+        useTheme,
+        useMobile,
+        useMediaQuery,
+      };
+      await act(async () => { root.render(React.createElement(entry.Component, slotProps)); });
+      await act(async () => { root.render(React.createElement(entry.Component, { ...slotProps })); });
+
+      assert.equal(contexts.length, 2);
+      assert.equal(contexts[0].locale, 'zh-CN');
+      assert.equal(contexts[0].messages.retry, '再试一次');
+      assert.equal(contexts[0].messages.save, '保存');
+      assert.equal(contexts[0].close, stableClose);
+      assert.equal(contexts[0], contexts[1], 'UiContext value must remain referentially stable when inputs are unchanged');
+    } finally {
+      dispose();
+    }
+  });
+});

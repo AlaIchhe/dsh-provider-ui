@@ -62,9 +62,13 @@ fs.writeFileSync(
   'utf8',
 );
 
+const emitDist = process.argv.includes('--emit-dist');
 const distDir = path.join(rootDir, 'dist');
-if (fs.existsSync(distDir)) {
+if (emitDist || fs.existsSync(distDir)) {
+  fs.mkdirSync(distDir, { recursive: true });
   fs.writeFileSync(path.join(distDir, 'styles.css'), assembled, 'utf8');
 }
 
-console.log(`[build-styles] assembled ${Buffer.byteLength(assembled, 'utf8')} bytes into src/generated/styles.ts`);
+console.log(
+  `[build-styles] assembled ${Buffer.byteLength(assembled, 'utf8')} bytes into src/generated/styles.ts${emitDist || fs.existsSync(distDir) ? ' and dist/styles.css' : ''}`,
+);

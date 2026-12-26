@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import type React from 'react';
 import { UiProvider } from '../../context/index.js';
+import type { UiMessages } from '../../core/index.js';
 import type {
   AssistantActionSlotMeta, ComposerDockSlotMeta, ComposerQuotaSlotMeta, ComposerTopDockSlotMeta,
   Disposer, DshAssistantActionSlotProps, DshClientContext,
@@ -50,7 +52,7 @@ function mount<Name extends DshSlotName>(
   const fiber = ctx.inject(['slots', 'theme', 'uiResponsive'], ({ slots }: { slots: DshSlotRegistry<Name> }) => {
     const releases: Disposer[] = [];
     const cleanup = () => {
-      for (const release of releases.splice(0).reverse()) release();
+      for (const release of releases.splice(0).toReversed()) release();
     };
     try {
       install((options, component) => {
@@ -66,6 +68,27 @@ function mount<Name extends DshSlotName>(
   return () => fiber.dispose();
 }
 
+function resolveBridgeMessages(
+  messages: DshUiBridgeOptions['messages'],
+): Partial<UiMessages> | undefined {
+  return typeof messages === 'function' ? messages() : messages;
+}
+
+function shallowEqualMessages(
+  a: Partial<UiMessages> | undefined,
+  b: Partial<UiMessages> | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keysA = Object.keys(a) as Array<keyof UiMessages>;
+  const keysB = Object.keys(b) as Array<keyof UiMessages>;
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    if (!Object.is(a[key], b[key])) return false;
+  }
+  return true;
+}
+
 function bridge<P extends DshStandardSlotProps>(
   Component: React.ComponentType<P>, meta: DshUiBridgeOptions, embedded: boolean,
 ): React.FC<P> {
@@ -74,11 +97,19 @@ function bridge<P extends DshStandardSlotProps>(
     const viewport = props.useDocumentViewport();
     const scheme = props.useTheme(snapshot => snapshot.active.colorScheme);
     const isMobile = props.useMobile();
-    const messages = typeof meta.messages === 'function' ? meta.messages() : meta.messages;
-    const close = !embedded && 'close' in props && typeof props.close === 'function' ? props.close : undefined;
+    const rawMessages = resolveBridgeMessages(meta.messages);
+    const [stableMessages, setStableMessages] = useState<Partial<UiMessages> | undefined>(rawMessages);
+    let resolvedMessages = stableMessages;
+    if (!shallowEqualMessages(stableMessages, rawMessages)) {
+      resolvedMessages = rawMessages;
+      setStableMessages(rawMessages);
+    }
+    const close = !embedded && 'close' in props && typeof props.close === 'function'
+      ? (props.close as () => void)
+      : undefined;
     return (
-      <UiProvider portal={portal} viewport={viewport} theme={meta.theme ?? scheme} isMobile={isMobile}
-        embedded={embedded} close={close ? () => close() : undefined} messages={messages}>
+      <UiProvider portal={portal} viewport={viewport} theme={meta.theme ?? scheme} locale={meta.uiLocale}
+        isMobile={isMobile} embedded={embedded} close={close} messages={resolvedMessages}>
         <Component {...props} />
       </UiProvider>
     );

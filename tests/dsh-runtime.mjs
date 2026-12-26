@@ -117,7 +117,7 @@ function createConfigFormStore(initialValue) {
       if (expectedRevision !== undefined && expectedRevision !== state.revision) {
         return false;
       }
-      const nextValue = { ...(state.value ?? {}) };
+      const nextValue = { ...state.value };
       for (const op of ops) {
         assert.equal(op.path.length, 1, 'test store expects top-level paths');
         const key = op.path[0];
@@ -171,7 +171,7 @@ function declareOwners(slots, close, form) {
   const releaseFactory = slots.registerFactory({
     name: 'settings.section.view', scope: 'root',
     children: { 'settings.section': { kind: 'list', scope: 'root' } },
-  }, ({ renderSlot, id, close }) => renderSlot('settings.section', { close }, { only: id }));
+  }, ({ renderSlot, id, close: closeSection }) => renderSlot('settings.section', { close: closeSection }, { only: id }));
 
   const releaseRoot = slots.register({
     name: 'root',
@@ -207,7 +207,7 @@ test('DSH Client: Cordis, slot declarations, scoped React rendering, service rel
       const settings = registerProviderSettings(ctx, {
         id: sectionId, label: 'Smoke', bundleKey: bundle, rowKey: row,
         icon: ({ size, active }) => h('i', null, `${size}:${active}`),
-        summary: () => {
+        summary: function Summary() {
           summaryRenderCount += 1;
           return h('span', null, useUi().embedded ? 'row summary' : 'unexpected');
         },
@@ -581,7 +581,7 @@ test('DSH Client: extended list, keyed, and chain slot helpers render and route 
       assert.equal(typeof openedFile, 'function');
 
       await act(async () => {
-        for (const dispose of disposers.splice(0).reverse()) dispose();
+        for (const dispose of disposers.splice(0).toReversed()) dispose();
         await settle();
       });
       for (const name of [
@@ -605,7 +605,7 @@ test('DSH Client: extended list, keyed, and chain slot helpers render and route 
       releaseOwner();
       releaseOwner = undefined;
     } finally {
-      for (const dispose of disposers.splice(0).reverse()) dispose();
+      for (const dispose of disposers.splice(0).toReversed()) dispose();
       releaseOwner?.();
       await act(async () => { unmount?.(); });
       await ctx.fiber.dispose();
@@ -851,7 +851,7 @@ test('DSH Client: Menu primitives satisfy ModelSelect DOM/ARIA/focus contracts a
       await act(async () => detailRows[1].click());
       assert.equal(cacheEnabled, true);
     } finally {
-      for (const dispose of disposers.reverse()) dispose();
+      for (const dispose of disposers.toReversed()) dispose();
       releaseOwner?.();
       await act(async () => {
         unmount?.();

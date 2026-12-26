@@ -191,6 +191,9 @@ export function auditProject(rootDir) {
     return [`[tokens-config] unable to read src/tokens/tokens.json: ${error.message}`];
   }
   const officialDswSet = new Set(tokensSpec.dshOfficialTokens ?? []);
+  if (typeof tokensSpec.revision !== 'string' || !/^\d{4}-\d{2}-\d{2}\.\d+$/.test(tokensSpec.revision)) {
+    errors.push(`[tokens-revision] src/tokens/tokens.json revision "${String(tokensSpec.revision)}" must match YYYY-MM-DD.N`);
+  }
   const config = getTsConfig(rootDir);
   if (config.error) errors.push(`[tsconfig] ${config.error}`);
   for (const error of config.errors ?? []) errors.push(`[tsconfig] ${error}`);

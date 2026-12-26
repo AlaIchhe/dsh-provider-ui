@@ -53,7 +53,7 @@
 }
 
 .dp2-model-toolbar-actions .dp2-button {
-  min-height: 32px;
+  min-height: var(--dpui-control-h);
   border-radius: var(--dpui-r-sm);
 }
 

@@ -236,3 +236,27 @@ test('PreviewCards and DirtyBar respect pressed semantics and UiProvider message
     assert.equal(saved, 1);
   });
 });
+
+test('SettingsTabs preserves directional animation under React.StrictMode controlled updates', async () => {
+  await withDom(async ({ container, root }) => {
+    const tabs = [
+      { id: 'general', label: 'General', content: 'General body' },
+      { id: 'models', label: 'Models', content: 'Models body' },
+    ];
+    const render = (value) =>
+      React.createElement(
+        React.StrictMode,
+        null,
+        React.createElement(SettingsTabs, { tabs, value, onChange: () => {} }),
+      );
+
+    await act(async () => { root.render(render('general')); });
+    assert.equal(container.querySelector('[role="tabpanel"]').getAttribute('data-direction'), null);
+
+    await act(async () => { root.render(render('models')); });
+    assert.equal(container.querySelector('[role="tabpanel"]').getAttribute('data-direction'), 'forward');
+
+    await act(async () => { root.render(render('general')); });
+    assert.equal(container.querySelector('[role="tabpanel"]').getAttribute('data-direction'), 'back');
+  });
+});

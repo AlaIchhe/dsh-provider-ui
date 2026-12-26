@@ -378,3 +378,26 @@ test('Popover moves focus into panel on open and supports Arrow/Home/End navigat
     assert.equal(document.activeElement?.id, 'item-1');
   });
 });
+
+test('Popover cancels pending open microtask when closed rapidly before microtask flushes', async () => {
+  await withDom(async ({ container, root, document }) => {
+    document.body.setAttribute('data-dpui-motion', 'reduced');
+    const render = (open) =>
+      React.createElement(
+        Popover,
+        {
+          open,
+          onOpenChange: () => {},
+          trigger: React.createElement('button', { type: 'button', id: 'rapid-trigger' }, 'Toggle'),
+          title: 'Rapid',
+        },
+        'Body',
+      );
+
+    await act(async () => {
+      root.render(render(true));
+      root.render(render(false));
+    });
+    assert.equal(container.querySelector('.dp2-popover'), null);
+  });
+});

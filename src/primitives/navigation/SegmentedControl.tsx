@@ -142,17 +142,44 @@ export function useSlidingHighlight(activeKey?: string): {
   }, [cancelFrames]);
 
   useLayoutEffect(() => {
-    measureAndPlace();
+    if (activeKey === undefined) {
+      measureAndPlace();
+    } else {
+      measureAndPlace();
+    }
   }, [activeKey, measureAndPlace]);
 
   useLayoutEffect(() => {
     const group = groupRef.current;
     if (!group) return release;
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(reflow) : null;
-    observer?.observe(group);
-    for (const child of Array.from(group.children)) {
-      observer?.observe(child);
-    }
+    const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(reflow) : null;
+    const observed = new Set<Element>();
+    const syncChildren = () => {
+      if (!resizeObserver) return;
+      const current = new Set<Element>(Array.from(group.children));
+      for (const node of observed) {
+        if (!current.has(node)) {
+          resizeObserver.unobserve(node);
+          observed.delete(node);
+        }
+      }
+      for (const child of current) {
+        if (!observed.has(child)) {
+          resizeObserver.observe(child);
+          observed.add(child);
+        }
+      }
+    };
+    resizeObserver?.observe(group);
+    syncChildren();
+    const mutationObserver =
+      typeof MutationObserver === 'function'
+        ? new MutationObserver(() => {
+            syncChildren();
+            reflow();
+          })
+        : null;
+    mutationObserver?.observe(group, { childList: true });
     let cancelled = false;
     if (typeof document !== 'undefined' && document.fonts?.ready) {
       void document.fonts.ready.then(() => {
@@ -161,7 +188,9 @@ export function useSlidingHighlight(activeKey?: string): {
     }
     return () => {
       cancelled = true;
-      observer?.disconnect();
+      mutationObserver?.disconnect();
+      resizeObserver?.disconnect();
+      observed.clear();
       release();
     };
   }, [reflow, release]);

@@ -16,17 +16,6 @@ import {
 import { motionMs } from '../../core/motion.js';
 import { UiRoot, useUi } from '../../context/index.js';
 
-function mergeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
-  return (value: T | null) => {
-    for (const ref of refs) {
-      if (typeof ref === 'function') ref(value);
-      else if (ref && 'current' in ref) {
-        (ref as React.MutableRefObject<T | null>).current = value;
-      }
-    }
-  };
-}
-
 function focusables(root: HTMLElement | null): HTMLElement[] {
   if (!root) return [];
   return Array.from(
@@ -36,10 +25,40 @@ function focusables(root: HTMLElement | null): HTMLElement[] {
   ).filter((node) => !node.closest('[inert]') && !node.hidden);
 }
 
+const DEFAULT_POPOVER_WIDTH = 280;
+const DEFAULT_POPOVER_HEIGHT = 160;
+
+function assignRef<T>(ref: React.Ref<T> | undefined, value: T | null) {
+  if (typeof ref === 'function') ref(value);
+  else if (ref && 'current' in ref) {
+    (ref as React.MutableRefObject<T | null>).current = value;
+  }
+}
+
+function restoreFocus(
+  openerRef: React.RefObject<HTMLElement | null>,
+  isOpenRef: React.RefObject<boolean>,
+) {
+  queueMicrotask(() => {
+    if (isOpenRef.current) return;
+    const target = openerRef.current;
+    if (target && target.isConnected) {
+      target.focus();
+    }
+  });
+}
+
 function useAnimatedPresence(open: boolean, ref: React.RefObject<HTMLElement | null>) {
   const [present, setPresent] = useState(open);
   const [visible, setVisible] = useState(open);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  if (open && !present) {
+    setPresent(true);
+  }
+  if (!open && visible) {
+    setVisible(false);
+  }
 
   useEffect(
     () => () => {
@@ -54,25 +73,39 @@ function useAnimatedPresence(open: boolean, ref: React.RefObject<HTMLElement | n
         clearTimeout(timer.current);
         timer.current = undefined;
       }
-      setPresent(true);
-      queueMicrotask(() => setVisible(true));
-      return;
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (!cancelled) setVisible(true);
+      });
+      return () => {
+        cancelled = true;
+      };
     }
     if (!present) return;
-    setVisible(false);
     const node = ref.current;
     const duration = node ? motionMs(node, 'exit') : 0;
     if (duration <= 0) {
-      setPresent(false);
-      return;
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (!cancelled) setPresent(false);
+      });
+      return () => {
+        cancelled = true;
+      };
     }
     timer.current = setTimeout(() => {
       timer.current = undefined;
       setPresent(false);
     }, duration);
+    return () => {
+      if (timer.current !== undefined) {
+        clearTimeout(timer.current);
+        timer.current = undefined;
+      }
+    };
   }, [open, present, ref]);
 
-  return { present, visible };
+  return { present: open || present, visible: open && visible };
 }
 
 function canOpen(element: HTMLElement | null): boolean {
@@ -134,6 +167,10 @@ export function Popover({
   const open = isControlled ? controlledOpen : uncontrolledOpen;
   const [position, setPosition] = useState<OverlayPosition | null>(null);
   const { present, visible } = useAnimatedPresence(open, panelRef);
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
   const instanceId = useId();
   const id = `dp2-popover-${instanceId}`;
   const titleId = `${id}-title`;
@@ -144,6 +181,7 @@ export function Popover({
     (next: boolean) => {
       if (next && !canOpen(triggerRef.current)) return;
       if (next) openerRef.current = triggerRef.current;
+      openRef.current = next;
       if (!isControlled) setUncontrolledOpen(next);
       onOpenChange?.(next);
     },
@@ -163,8 +201,8 @@ export function Popover({
       resolveOverlayPosition(
         anchorRect,
         {
-          width: panel.offsetWidth || 280,
-          height: panel.offsetHeight || 160,
+          width: panel.offsetWidth || DEFAULT_POPOVER_WIDTH,
+          height: panel.offsetHeight || DEFAULT_POPOVER_HEIGHT,
         },
         viewport,
         { side, align },
@@ -207,17 +245,21 @@ export function Popover({
       if (event.key !== 'Escape') return;
       event.preventDefault();
       setOpen(false);
-      queueMicrotask(() => openerRef.current?.focus());
+      restoreFocus(openerRef, openRef);
     },
     [setOpen],
   );
 
   useEffect(() => {
-    if (!present || !open || typeof document === 'undefined') return;
+    if (!present || !open || !visible || typeof document === 'undefined') return;
     const panel = panelRef.current;
     if (panel && !panel.contains(document.activeElement)) {
       panel.focus({ preventScroll: true });
     }
+  }, [open, present, visible]);
+
+  useEffect(() => {
+    if (!present || !open || typeof document === 'undefined') return;
     const onPointerDown = (event: Event) => {
       const target = event.target as Node | null;
       if (!target || triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return;
@@ -269,8 +311,16 @@ export function Popover({
   const existingRef = (trigger.props as { ref?: React.Ref<HTMLElement> }).ref;
   const existingOnClick = (trigger.props as { onClick?: (event: React.MouseEvent) => void }).onClick;
 
+  const setTriggerNode = useCallback(
+    (value: HTMLElement | null) => {
+      triggerRef.current = value;
+      assignRef(existingRef, value);
+    },
+    [existingRef],
+  );
+
   const triggerWithHandlers = React.cloneElement(trigger, {
-    ref: mergeRefs(existingRef, triggerRef),
+    ref: setTriggerNode,
     'aria-haspopup': 'dialog',
     'aria-expanded': open,
     onClick: (event: React.MouseEvent) => {
@@ -280,6 +330,7 @@ export function Popover({
   });
 
   const panel = present ? (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
       ref={panelRef}
       className={className ? `dp2-popover ${className}` : 'dp2-popover'}
@@ -310,7 +361,7 @@ export function Popover({
                 aria-label={resolvedCloseLabel}
                 onClick={() => {
                   setOpen(false);
-                  queueMicrotask(() => openerRef.current?.focus());
+                  restoreFocus(openerRef, openRef);
                 }}
               >
                 {resolvedCloseLabel}
@@ -414,6 +465,10 @@ export function Modal({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const { present, visible } = useAnimatedPresence(open, panelRef);
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
   const instanceId = useId();
   const id = `dp2-modal-${instanceId}`;
   const titleId = `${id}-title`;
@@ -421,8 +476,9 @@ export function Modal({
   const releaseRef = useRef<(() => void) | null>(null);
 
   const requestClose = useCallback(() => {
+    openRef.current = false;
     onOpenChange?.(false);
-    queueMicrotask(() => openerRef.current?.focus());
+    restoreFocus(openerRef, openRef);
   }, [onOpenChange]);
 
   useEffect(() => {
@@ -465,12 +521,26 @@ export function Modal({
   );
 
   useEffect(() => {
+    if (!present || !open || !visible || typeof document === 'undefined') return;
+    const panel = panelRef.current;
+    if (!panel || panel.contains(document.activeElement)) return;
+    const first = focusables(panel)[0];
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const target = first ?? panel;
+      if (target.isConnected) target.focus();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, present, visible]);
+
+  useEffect(() => {
     if (!present || !open || typeof document === 'undefined') return;
     if (!ui.portal) {
       document.addEventListener('keydown', handleKeyDown, true);
     }
-    const first = focusables(panelRef.current)[0];
-    queueMicrotask(() => (first ?? panelRef.current)?.focus());
     return () => {
       if (!ui.portal) {
         document.removeEventListener('keydown', handleKeyDown, true);

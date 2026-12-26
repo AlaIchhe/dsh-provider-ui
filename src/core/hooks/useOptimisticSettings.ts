@@ -21,6 +21,8 @@ export interface UseOptimisticSettingsOptions<T extends object> {
   ) => OptimisticCommitResult | Promise<OptimisticCommitResult>;
   /** Optional custom field equality comparator (defaults to `Object.is` + JSON fallback). */
   readonly isFieldEqual?: (a: unknown, b: unknown) => boolean;
+  /** Optional error message used when `onCommit` resolves to `false`. */
+  readonly rejectedMessage?: string;
 }
 
 export interface OptimisticSettingsState<T extends object> {
@@ -74,13 +76,34 @@ function defaultFieldEqual(a: unknown, b: unknown): boolean {
   }
 }
 
-function buildView<T extends object>(source: T, overlay: ReadonlyMap<keyof T, OverlayEntry<unknown>>): T {
+function isEntryReconciled<T extends object>(
+  entry: OverlayEntry<unknown>,
+  confirmed: T[keyof T],
+  revision: number | string | undefined,
+  isFieldEqual: (a: unknown, b: unknown) => boolean,
+): boolean {
+  if (!entry.settled) return false;
+  if (isFieldEqual(confirmed, entry.value)) return true;
+  if (revision !== undefined && entry.settledRevision !== undefined && revision !== entry.settledRevision) {
+    return true;
+  }
+  return !isFieldEqual(confirmed, entry.baseValue);
+}
+
+function buildView<T extends object>(
+  source: T,
+  overlay: ReadonlyMap<keyof T, OverlayEntry<unknown>>,
+  revision: number | string | undefined,
+  isFieldEqual: (a: unknown, b: unknown) => boolean,
+): T {
   if (overlay.size === 0) return source;
-  const next = { ...source };
+  let next: T | null = null;
   for (const [key, entry] of overlay) {
+    if (isEntryReconciled(entry, source[key], revision, isFieldEqual)) continue;
+    next ??= { ...source };
     next[key] = entry.value as T[keyof T];
   }
-  return next;
+  return next ?? source;
 }
 
 function collectPendingKeys<T extends object>(
@@ -109,15 +132,13 @@ export function useOptimisticSettings<T extends object>({
   revision,
   onCommit,
   isFieldEqual = defaultFieldEqual,
+  rejectedMessage = 'Settings update was rejected',
 }: UseOptimisticSettingsOptions<T>): OptimisticSettingsState<T> {
   const sourceRef = useRef(source);
-  sourceRef.current = source;
   const revisionRef = useRef(revision);
-  revisionRef.current = revision;
   const onCommitRef = useRef(onCommit);
-  onCommitRef.current = onCommit;
   const isFieldEqualRef = useRef(isFieldEqual);
-  isFieldEqualRef.current = isFieldEqual;
+  const rejectedMessageRef = useRef(rejectedMessage);
 
   const mountedRef = useRef(true);
   const generationRef = useRef(0);
@@ -128,18 +149,27 @@ export function useOptimisticSettings<T extends object>({
   const errorsRef = useRef<Partial<Record<keyof T, unknown>>>({});
   const failedPatchesRef = useRef<Map<keyof T, Partial<T>>>(new Map());
 
-  const [tick, setTick] = useState(0);
+  const [overlay, setOverlay] = useState<ReadonlyMap<keyof T, OverlayEntry<unknown>>>(() => new Map());
   const [pendingKeys, setPendingKeys] = useState<ReadonlySet<keyof T>>(() => new Set());
   const [errors, setErrors] = useState<Readonly<Partial<Record<keyof T, unknown>>>>(
     () => ({}) as Partial<Record<keyof T, unknown>>,
   );
 
+  const pruneOverlay = useCallback(() => {
+    for (const [key, entry] of overlayRef.current) {
+      if (isEntryReconciled(entry, sourceRef.current[key], revisionRef.current, isFieldEqualRef.current)) {
+        overlayRef.current.delete(key);
+      }
+    }
+  }, []);
+
   const syncState = useCallback(() => {
     if (!mountedRef.current) return;
+    pruneOverlay();
+    setOverlay(new Map(overlayRef.current));
     setPendingKeys(collectPendingKeys(activeJobRef.current, queueRef.current));
     setErrors({ ...errorsRef.current });
-    setTick((n) => n + 1);
-  }, []);
+  }, [pruneOverlay]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -148,28 +178,13 @@ export function useOptimisticSettings<T extends object>({
     };
   }, []);
 
-  // Reconcile settled optimistic overlays when confirmed source or revision advances.
   useEffect(() => {
-    if (overlayRef.current.size === 0) return;
-    let changed = false;
-    for (const [key, entry] of overlayRef.current) {
-      if (!entry.settled) continue;
-      const confirmed = source[key];
-      const matchesTarget = isFieldEqualRef.current(confirmed, entry.value);
-      const revisionAdvanced =
-        revision !== undefined &&
-        entry.settledRevision !== undefined &&
-        revision !== entry.settledRevision;
-      const sourceMovedAwayFromBase = !isFieldEqualRef.current(confirmed, entry.baseValue);
-      if (matchesTarget || revisionAdvanced || sourceMovedAwayFromBase) {
-        overlayRef.current.delete(key);
-        changed = true;
-      }
-    }
-    if (changed) {
-      setTick((n) => n + 1);
-    }
-  }, [source, revision]);
+    sourceRef.current = source;
+    revisionRef.current = revision;
+    onCommitRef.current = onCommit;
+    isFieldEqualRef.current = isFieldEqual;
+    rejectedMessageRef.current = rejectedMessage;
+  }, [isFieldEqual, onCommit, rejectedMessage, revision, source]);
 
   const drain = useCallback(async () => {
     if (runningRef.current) return;
@@ -180,14 +195,19 @@ export function useOptimisticSettings<T extends object>({
         activeJobRef.current = job;
         syncState();
 
-        const nextValue = buildView(sourceRef.current, overlayRef.current);
+        const nextValue = buildView(
+          sourceRef.current,
+          overlayRef.current,
+          revisionRef.current,
+          isFieldEqualRef.current,
+        );
         let accepted = false;
         let caughtError: unknown;
         try {
           const result = await onCommitRef.current(job.patch, nextValue);
           accepted = result !== false;
           if (!accepted) {
-            caughtError = new Error('Settings update was rejected');
+            caughtError = new Error(rejectedMessageRef.current);
           }
         } catch (err) {
           accepted = false;
@@ -225,9 +245,6 @@ export function useOptimisticSettings<T extends object>({
     } finally {
       runningRef.current = false;
       activeJobRef.current = null;
-      if (queueRef.current.length > 0) {
-        void drain();
-      }
     }
   }, [syncState]);
 
@@ -236,7 +253,13 @@ export function useOptimisticSettings<T extends object>({
       const keys = Object.keys(patch) as Array<keyof T>;
       if (keys.length === 0) return Promise.resolve(true);
 
-      const currentView = buildView(sourceRef.current, overlayRef.current);
+      pruneOverlay();
+      const currentView = buildView(
+        sourceRef.current,
+        overlayRef.current,
+        revisionRef.current,
+        isFieldEqualRef.current,
+      );
       const hasChangeOrError = keys.some(
         (key) =>
           !isFieldEqualRef.current(currentView[key], patch[key]) ||
@@ -260,7 +283,7 @@ export function useOptimisticSettings<T extends object>({
       }
       errorsRef.current = nextErrors;
 
-      const keySig = [...keys].map(String).sort().join('\u0000');
+      const keySig = keys.map(String).toSorted().join('\u0000');
 
       return new Promise<boolean>((resolve) => {
         const tail = queueRef.current[queueRef.current.length - 1];
@@ -281,7 +304,7 @@ export function useOptimisticSettings<T extends object>({
         void drain();
       });
     },
-    [drain, syncState],
+    [drain, pruneOverlay, syncState],
   );
 
   const setField = useCallback(
@@ -329,10 +352,10 @@ export function useOptimisticSettings<T extends object>({
     [syncState],
   );
 
-  const value = useMemo<T>(() => {
-    void tick;
-    return buildView(source, overlayRef.current);
-  }, [source, tick]);
+  const value = useMemo<T>(
+    () => buildView(source, overlay, revision, isFieldEqual),
+    [isFieldEqual, overlay, revision, source],
+  );
 
   const isPending = useCallback((key: keyof T) => pendingKeys.has(key), [pendingKeys]);
   const errorOf = useCallback((key: keyof T) => errors[key], [errors]);

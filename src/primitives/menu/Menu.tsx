@@ -297,5 +297,6 @@ export function MenuSwitchItem({
 
 export function MenuDivider({ className, ...rest }: React.HTMLAttributes<HTMLHRElement>) {
   useMenuStyles();
+  // oxlint-disable-next-line jsx-a11y/no-redundant-roles
   return <hr {...rest} role="separator" className={join('dp2-menu-divider', className)} />;
 }

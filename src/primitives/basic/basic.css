@@ -749,13 +749,13 @@
   flex-wrap: nowrap;
 }
 
-.dp2-row > :where(.dp2-input, .dp2-select, .dp2-select-wrap, .dp2-secret-input, .dp2-field) {
+.dp2-row > :where(.dp2-input, .dp2-select, .dp2-secret-input, .dp2-field) {
   flex: 1 1 var(--dp2-row-field-min, 180px);
   width: auto;
   min-width: 0;
 }
 
-.dp2-row.dp2-row-nowrap > :where(.dp2-input, .dp2-select, .dp2-select-wrap, .dp2-secret-input, .dp2-field) {
+.dp2-row.dp2-row-nowrap > :where(.dp2-input, .dp2-select, .dp2-secret-input, .dp2-field) {
   flex-basis: 0;
 }
 

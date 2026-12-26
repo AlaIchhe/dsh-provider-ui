@@ -6,7 +6,7 @@ Built directly on DSH's official `--dsw-alias-*` theme tokens with **zero runtim
 
 ## Compatibility
 
-- **DSH**: `engines.dsh` is declared as `^0.3.0-rc.1 || ^0.4.0-alpha.1` (accepts `0.3.x` and `0.4.0-alpha.1+` / `0.4.x` releases). Contract types and runtime smoke tests use `^0.4.0-alpha.1` devDependencies and `@deepseek-ai/cordis ^4.2.2-alpha.3`.
+- **DSH**: `engines.dsh` is declared as `^0.3.0-rc.1 || ^0.4.0-alpha.1` (accepts `0.3.x` and `0.4.0-alpha.1+` / `0.4.x` releases; verified on `0.4.0-alpha.2`). Contract types and runtime smoke tests use `^0.4.0-alpha.1` devDependencies and `@deepseek-ai/cordis ^4.2.2-alpha.3`.
 - **Node**: `>=24.22.3`
 - **React**: peer dependency `^19.3.1`
 
@@ -200,7 +200,7 @@ export function apply(ctx: DshClientContext) {
 
 ### 2. Register Composer Quota Pill (`conversation.input.right`)
 
-`registerComposerQuotaSlot` automatically bridges DSH `0.3`'s `useDocumentPortal`, `useDocumentViewport`, `useTheme`, `useMobile`, and `useMediaQuery` into `UiContext`—no manual portal prop drilling required.
+`registerComposerQuotaSlot` automatically bridges DSH `0.3.x / 0.4.x`'s `useDocumentPortal`, `useDocumentViewport`, `useTheme`, `useMobile`, and `useMediaQuery` into `UiContext`—no manual portal prop drilling required.
 
 ```tsx
 import {
@@ -254,11 +254,12 @@ tokens/generated (0) -> core (1) -> context (2) -> primitives (3) -> patterns (4
 
 ```bash
 npm run build             # Generate tokens & layered CSS + compile TypeScript
+npm run lint              # Fast Rust linting via Oxlint (TypeScript, React 19, Hooks, a11y)
 npm run check:invariants  # Enforce layer boundaries, DSH token whitelist, and CSS AST rules
 npm run check:contracts   # Type-check adapter contracts against DSH ^0.4.0-alpha.1 client packages
 npm run test:host         # Run real DSH Cordis + SlotRegistry + uiRenderer runtime integration tests
 npm run check:package     # Pack tarball, install into an isolated consumer, verify all exports & styles.css
-npm run check             # Full build + invariants + contracts + unit + host runtime + package smoke test
+npm run check             # Full build + lint + invariants + contracts + unit + host runtime + package smoke test
 npm run test:browser      # Hydrated React + DSH DocumentPortal browser E2E (Chrome CDP or Playwright Chromium)
 npm run check:release     # Complete release gate (check + browser E2E; also wired to prepublishOnly)
 ```

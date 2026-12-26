@@ -276,6 +276,8 @@
   font-size: var(--dpui-fs-xs);
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .dp2-turn-usage[data-loading="true"] {

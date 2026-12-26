@@ -59,7 +59,6 @@ function useDocumentLocale(enabled: boolean): string | undefined {
 
   useEffect(() => {
     if (!enabled || typeof document === 'undefined') {
-      setDetected(undefined);
       return;
     }
     const sync = () => setDetected(detectDocumentLocale(document));
@@ -70,7 +69,7 @@ function useDocumentLocale(enabled: boolean): string | undefined {
     return () => observer.disconnect();
   }, [enabled]);
 
-  return detected;
+  return enabled ? detected : undefined;
 }
 
 export function useUi(): UiContextValue {

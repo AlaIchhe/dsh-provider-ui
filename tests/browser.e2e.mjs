@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import esbuild from 'esbuild';
 import { chromium } from 'playwright-core';
 
+const require = createRequire(import.meta.url);
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CDP_BASE = process.env.DSH_CHROME_CDP || 'http://127.0.0.1:33817';
 const ACTION_TIMEOUT_MS = 15_000;
@@ -95,13 +97,27 @@ function buildPageHtml(dshThemeCss) {
 </html>`;
 }
 
+async function loadOfficialDshThemeCss() {
+  const pkgDir = path.dirname(require.resolve('@deepseek-ai/dsh-client-ui-theme/package.json'));
+  const candidates = [
+    path.join(pkgDir, 'src/styles/design-platform.css'),
+    path.join(pkgDir, 'lib/styles/design-platform.css'),
+    path.join(pkgDir, 'dist/styles/design-platform.css'),
+  ];
+  for (const candidate of candidates) {
+    try {
+      return await fs.readFile(candidate, 'utf8');
+    } catch {
+      // Try next candidate path
+    }
+  }
+  throw new Error(`Unable to locate design-platform.css in ${pkgDir}`);
+}
+
 async function run() {
   const [bundleJs, dshThemeCss] = await Promise.all([
     buildAppBundle(),
-    fs.readFile(
-      path.join(rootDir, 'node_modules/@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css'),
-      'utf8',
-    ),
+    loadOfficialDshThemeCss(),
   ]);
   const html = buildPageHtml(dshThemeCss);
 
@@ -364,6 +380,7 @@ async function run() {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const trigger = document.querySelector('.dp2-quota-pill');
       const popover = document.querySelector('body > [data-document-portal] [data-dpui="v2"] .dp2-popover');
+      await Promise.all(popover.getAnimations().map((anim) => anim.finished.catch(() => undefined)));
       const tr = trigger.getBoundingClientRect();
       const pr = popover.getBoundingClientRect();
       const bar = trigger.querySelector('.dp2-quota-mini-bar');

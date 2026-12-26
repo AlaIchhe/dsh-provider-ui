@@ -43,25 +43,31 @@ export function SettingsTabs<T extends string>({
   });
   const activeValue = value ?? internalValue ?? firstEnabled(tabs);
   const activeIndex = tabs.findIndex((tab) => tab.id === activeValue);
-  const prevIndexRef = useRef(activeIndex);
-  const [direction, setDirection] = useState<'forward' | 'back' | 'none'>('none');
+  const [navState, setNavState] = useState<{
+    readonly index: number;
+    readonly direction: 'forward' | 'back' | 'none';
+  }>(() => ({ index: activeIndex, direction: 'none' }));
   const baseId = useId();
   const { ref } = useSlidingHighlight(activeValue);
   const buttonsRef = useRef<Array<HTMLButtonElement | null>>([]);
 
-  // Sync direction if controlled value changes externally
-  if (activeIndex >= 0 && prevIndexRef.current >= 0 && activeIndex !== prevIndexRef.current) {
-    const nextDir = activeIndex > prevIndexRef.current ? 'forward' : 'back';
-    prevIndexRef.current = activeIndex;
-    if (direction !== nextDir) setDirection(nextDir);
+  // Derive directional transition purely from previous rendered index (React 19 StrictMode safe)
+  let direction = navState.direction;
+  if (activeIndex >= 0 && activeIndex !== navState.index) {
+    const nextDir =
+      navState.index >= 0 ? (activeIndex > navState.index ? 'forward' : 'back') : 'none';
+    direction = nextDir;
+    setNavState({ index: activeIndex, direction: nextDir });
   }
 
   const pick = (next: T) => {
     const nextIndex = tabs.findIndex((tab) => tab.id === next);
     if (nextIndex < 0 || tabs[nextIndex]?.disabled) return;
     if (nextIndex !== activeIndex) {
-      setDirection(nextIndex >= activeIndex ? 'forward' : 'back');
-      prevIndexRef.current = nextIndex;
+      setNavState({
+        index: nextIndex,
+        direction: activeIndex >= 0 ? (nextIndex >= activeIndex ? 'forward' : 'back') : 'none',
+      });
     }
     if (value === undefined) setInternalValue(next);
     onChange?.(next);

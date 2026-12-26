@@ -39,49 +39,101 @@ export function useSettingsDraft<T>({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const dirty = !isEqual(draft, source);
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
+
+  const mountedRef = useRef(true);
+  const draftRef = useRef(draft);
+  const onSaveRef = useRef(onSave);
+  const isEqualRef = useRef(isEqual);
+  const prevSourceRef = useRef(source);
   const saveTokenRef = useRef(0);
+  const inFlightRef = useRef<{ snapshot: T; promise: Promise<boolean> } | null>(null);
 
   useEffect(() => {
-    if (!dirtyRef.current) {
-      setDraftState(source);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    draftRef.current = draft;
+    onSaveRef.current = onSave;
+    isEqualRef.current = isEqual;
+  }, [draft, isEqual, onSave]);
+
+  useEffect(() => {
+    const prevSource = prevSourceRef.current;
+    prevSourceRef.current = source;
+    if (!Object.is(prevSource, source)) {
+      setDraftState((current) => {
+        if (isEqualRef.current(current, prevSource)) {
+          draftRef.current = source;
+          return source;
+        }
+        return current;
+      });
     }
   }, [source]);
 
   const setDraft = useCallback((next: T | ((prev: T) => T)) => {
     setError(null);
-    setDraftState(next);
+    const resolved = typeof next === 'function' ? (next as (p: T) => T)(draftRef.current) : next;
+    draftRef.current = resolved;
+    setDraftState(resolved);
   }, []);
 
   const patch = useCallback((partial: Partial<T>) => {
     setError(null);
-    setDraftState((prev) => ({ ...prev, ...partial }));
+    const resolved = { ...draftRef.current, ...partial };
+    draftRef.current = resolved;
+    setDraftState(resolved);
   }, []);
 
   const discard = useCallback(() => {
     setError(null);
+    draftRef.current = source;
     setDraftState(source);
   }, [source]);
 
-  const save = useCallback(async (): Promise<boolean> => {
-    const token = ++saveTokenRef.current;
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave(draft);
-      if (saveTokenRef.current === token) {
-        setSaving(false);
-      }
-      return true;
-    } catch (err) {
-      if (saveTokenRef.current === token) {
-        setError(err);
-        setSaving(false);
-      }
-      return false;
+  const save = useCallback((): Promise<boolean> => {
+    const snapshot = draftRef.current;
+    const active = inFlightRef.current;
+    if (active && isEqualRef.current(active.snapshot, snapshot)) {
+      return active.promise;
     }
-  }, [draft, onSave]);
+
+    const token = ++saveTokenRef.current;
+    const run = async (): Promise<boolean> => {
+      if (active) {
+        await active.promise.catch(() => false);
+      }
+      if (mountedRef.current) {
+        setSaving(true);
+        setError(null);
+      }
+      try {
+        await onSaveRef.current(snapshot);
+        if (mountedRef.current && saveTokenRef.current === token) {
+          setSaving(false);
+        }
+        return true;
+      } catch (err) {
+        if (mountedRef.current && saveTokenRef.current === token) {
+          setError(err);
+          setSaving(false);
+        }
+        return false;
+      } finally {
+        if (inFlightRef.current?.promise === promise) {
+          inFlightRef.current = null;
+        }
+      }
+    };
+
+    const promise = run();
+    inFlightRef.current = { snapshot, promise };
+    return promise;
+  }, []);
 
   return {
     draft,

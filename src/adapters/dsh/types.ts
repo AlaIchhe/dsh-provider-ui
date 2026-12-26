@@ -300,7 +300,10 @@ export interface DshClientContext<Name extends DshSlotName = DshSlotName> {
 }
 
 export interface DshUiBridgeOptions {
+  /** DSH slot locale namespace key passed to `slots.register({ locale })` (NOT a BCP-47 language tag). */
   readonly locale?: string;
+  /** Optional BCP-47 locale tag forwarded to `UiProvider` (e.g. `'zh-CN'`, `'en'`). Omit to follow `<html lang>`. */
+  readonly uiLocale?: string;
   readonly priority?: number;
   readonly messages?: Partial<UiMessages> | (() => Partial<UiMessages>);
   readonly theme?: UiThemeMode;

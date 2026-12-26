@@ -36,7 +36,15 @@
   [data-dpui="v2"],
   [data-dpui="v2"] *,
   [data-dpui="v2"] *::before,
-  [data-dpui="v2"] *::after {
+  [data-dpui="v2"] *::after,
+  [class^="dp2-"],
+  [class*=" dp2-"],
+  [class^="dp2-"] *,
+  [class*=" dp2-"] *,
+  [class^="dp2-"]::before,
+  [class*=" dp2-"]::before,
+  [class^="dp2-"]::after,
+  [class*=" dp2-"]::after {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
@@ -46,7 +54,15 @@
 body[data-dpui-motion="reduced"] [data-dpui="v2"],
 body[data-dpui-motion="reduced"] [data-dpui="v2"] *,
 body[data-dpui-motion="reduced"] [data-dpui="v2"] *::before,
-body[data-dpui-motion="reduced"] [data-dpui="v2"] *::after {
+body[data-dpui-motion="reduced"] [data-dpui="v2"] *::after,
+body[data-dpui-motion="reduced"] [class^="dp2-"],
+body[data-dpui-motion="reduced"] [class*=" dp2-"],
+body[data-dpui-motion="reduced"] [class^="dp2-"] *,
+body[data-dpui-motion="reduced"] [class*=" dp2-"] *,
+body[data-dpui-motion="reduced"] [class^="dp2-"]::before,
+body[data-dpui-motion="reduced"] [class*=" dp2-"]::before,
+body[data-dpui-motion="reduced"] [class^="dp2-"]::after,
+body[data-dpui-motion="reduced"] [class*=" dp2-"]::after {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;

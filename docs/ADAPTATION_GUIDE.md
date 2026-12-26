@@ -34,7 +34,7 @@ npm install dsh-provider-ui
     "dsh": "^0.3.0-rc.1 || ^0.4.0-alpha.1"
   },
   "dependencies": {
-    "dsh-provider-ui": "^1.1.0"
+    "dsh-provider-ui": "^1.4.1"
   },
   "peerDependencies": {
     "react": "^19.3.1"
@@ -62,7 +62,7 @@ npm install dsh-provider-ui
 
 ### 2.2 接入设置页与插件配置页（`registerProviderSettings`）
 
-`registerProviderSettings` 一次性桥接 DSH 0.3 的 4 个设置相关插槽，并自动将宿主的 `useDocumentPortal`、`useDocumentViewport`、`useTheme`、`useMobile` 注入 `UiProvider`：
+`registerProviderSettings` 一次性桥接 DSH `0.3.x / 0.4.x` 的 4 个设置相关插槽，并自动将宿主的 `useDocumentPortal`、`useDocumentViewport`、`useTheme`、`useMobile` 注入 `UiProvider`（可通过 `uiLocale` 显式覆盖 UI BCP-47 语言标签；`locale` 为 DSH 插槽本地化命名空间键）：
 
 | 插槽常量 | 槽位名 | 触发条件 | 渲染模式 |
 | --- | --- | --- | --- |
@@ -314,7 +314,7 @@ export function apply(ctx: DshClientContext) {
 
 ### 2.3 接入对话输入框额度胶囊（`registerComposerQuotaSlot`）
 
-`registerComposerQuotaSlot` 会将你的组件注册到 DSH 0.3 的 `conversation.input.right` 插槽（对话输入栏提交按钮左侧），透传 `sessionId: string`，并自动注入 `portal`、`viewport`、`theme`、`isMobile`。
+`registerComposerQuotaSlot` 会将你的组件注册到 DSH `0.3.x / 0.4.x` 的 `conversation.input.right` 插槽（对话输入栏提交按钮左侧），透传 `sessionId: string`，并自动注入 `portal`、`viewport`、`theme`、`isMobile`。
 
 ```tsx
 import {
@@ -417,6 +417,9 @@ export function apply(ctx: DshClientContext) {
    - `ctx.on()` / `ctx.once()` 第三参数不再接受布尔值 `true` 作为 `prepend` 简写，须传入 `{ prepend: true }`。
 3. **与 `ctx.connectorAccounts` 的槽位互斥**：DSH 0.4.0 新增 `@deepseek-ai/dsh-client-ui-connector-account` 后，若插件在 Host 侧携带 `packageName` 注册账号，宿主会自动占用该包的 `plugins.bundle.config`、`plugins.bundle.activation` 与 `plugins.detail.badge`。由于 `plugins.bundle.config` 是 `keyed` 槽位，同一 bundle 不可同时给 `registerProviderSettings` 传入同名 `bundleKey`（请改用 `rowKey`、`registerPluginBundleSettingsSlot` 或 `settings.section`）。
 4. **插件变更与跨页跳转服务**：`dsh-provider-ui/dsh` 导出了 `DshPluginChangesService`（`ctx.pluginChanges.bundle(pkg)`，用于在 bundle 重载期间暂停轮询）与 `DshPluginNavigationService`（`ctx.pluginNavigation.openBundle(pkg)`，用于从额度胶囊或提示条跳转到插件配置页）的便携类型投影。
+5. **DSH `0.4.0-alpha.2` 变更提示**：
+   - `dsh-provider-ui` 的 19 个插槽契约、40 个官方主题 Token 与 `ConfigPageForm` 在 `0.4.0-alpha.2` 下零破坏性变更；`TurnUsageLine` 已显式声明 `user-select: text` 以兼容宿主 `TurnTailNodeView` 新增的 `user-select: none`。
+   - 若下游 Provider 插件自身在 Host/Client 侧注入了定时服务，需按官方指南将 `timer` / `ctx.timer` 迁移至 `std:timer` / `ctx.std.timer`；若使用 `conversation.view` 滚动标记，需改写至最近的 `[data-conversation-scroll]` 祖先元素。
 
 #### 纯展示每轮用量行（`TurnUsageLine`）
 
@@ -716,7 +719,7 @@ body[data-ds-dark-theme] {
 
 ### 主题插件上线前自检
 
-- [ ] 明/暗双模式下，所有 37 个已绑定官方 `--dsw-*` Token（尤其是 `--dsw-alias-bg-layer-1`、`--dsw-alias-interactive-bg-hover/active`、`--dsw-alias-label-primary-foreground`、`--dsw-alias-scrollbar-bg-l2`）对比度达标。
+- [ ] 明/暗双模式下，所有 40 个已绑定官方 `--dsw-*` / `--ds-*` Token（尤其是 `--dsw-alias-bg-layer-1`、`--dsw-alias-interactive-bg-hover/active`、`--dsw-alias-label-primary-foreground`、`--dsw-alias-scrollbar-bg-l2`）对比度达标。
 - [ ] 设置页分组标题（`SettingsPage` / `SettingsGroup`）字体、字重正常，未被全局展示标题规则破坏。
 - [ ] `Switch` 关闭态轨道与开启态滑块在明/暗模式下均清晰可辨。
 - [ ] `SegmentedControl` / `SettingsTabs` 的滑动高亮块位置准确，选中项与轨道之间有明确层次。
