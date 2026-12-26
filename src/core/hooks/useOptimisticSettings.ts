@@ -93,17 +93,13 @@ function isEntryReconciled<T extends object>(
 function buildView<T extends object>(
   source: T,
   overlay: ReadonlyMap<keyof T, OverlayEntry<unknown>>,
-  revision: number | string | undefined,
-  isFieldEqual: (a: unknown, b: unknown) => boolean,
 ): T {
   if (overlay.size === 0) return source;
-  let next: T | null = null;
+  const next = { ...source };
   for (const [key, entry] of overlay) {
-    if (isEntryReconciled(entry, source[key], revision, isFieldEqual)) continue;
-    next ??= { ...source };
     next[key] = entry.value as T[keyof T];
   }
-  return next ?? source;
+  return next;
 }
 
 function collectPendingKeys<T extends object>(
@@ -184,7 +180,8 @@ export function useOptimisticSettings<T extends object>({
     onCommitRef.current = onCommit;
     isFieldEqualRef.current = isFieldEqual;
     rejectedMessageRef.current = rejectedMessage;
-  }, [isFieldEqual, onCommit, rejectedMessage, revision, source]);
+    pruneOverlay();
+  }, [isFieldEqual, onCommit, pruneOverlay, rejectedMessage, revision, source]);
 
   const drain = useCallback(async () => {
     if (runningRef.current) return;
@@ -195,12 +192,7 @@ export function useOptimisticSettings<T extends object>({
         activeJobRef.current = job;
         syncState();
 
-        const nextValue = buildView(
-          sourceRef.current,
-          overlayRef.current,
-          revisionRef.current,
-          isFieldEqualRef.current,
-        );
+        const nextValue = buildView(sourceRef.current, overlayRef.current);
         let accepted = false;
         let caughtError: unknown;
         try {
@@ -254,12 +246,7 @@ export function useOptimisticSettings<T extends object>({
       if (keys.length === 0) return Promise.resolve(true);
 
       pruneOverlay();
-      const currentView = buildView(
-        sourceRef.current,
-        overlayRef.current,
-        revisionRef.current,
-        isFieldEqualRef.current,
-      );
+      const currentView = buildView(sourceRef.current, overlayRef.current);
       const hasChangeOrError = keys.some(
         (key) =>
           !isFieldEqualRef.current(currentView[key], patch[key]) ||
@@ -352,10 +339,17 @@ export function useOptimisticSettings<T extends object>({
     [syncState],
   );
 
-  const value = useMemo<T>(
-    () => buildView(source, overlay, revision, isFieldEqual),
-    [isFieldEqual, overlay, revision, source],
-  );
+  // Retire confirmed entries from render state as well as the queue's mutable map.
+  // Otherwise a later external reset to baseValue would resurrect a settled edit.
+  let remaining: Map<keyof T, OverlayEntry<unknown>> | undefined;
+  for (const [key, entry] of overlay) {
+    if (isEntryReconciled(entry, source[key], revision, isFieldEqual)) {
+      remaining ??= new Map(overlay);
+      remaining.delete(key);
+    }
+  }
+  if (remaining) setOverlay(remaining);
+  const value = useMemo(() => buildView(source, overlay), [source, overlay]);
 
   const isPending = useCallback((key: keyof T) => pendingKeys.has(key), [pendingKeys]);
   const errorOf = useCallback((key: keyof T) => errors[key], [errors]);

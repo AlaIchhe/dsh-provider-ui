@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import React, { act } from 'react';
+import { flushSync } from 'react-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   Modal,
@@ -394,9 +395,13 @@ test('Popover cancels pending open microtask when closed rapidly before microtas
         'Body',
       );
 
+    await act(async () => { root.render(render(false)); });
     await act(async () => {
-      root.render(render(true));
-      root.render(render(false));
+      flushSync(() => root.render(render(true)));
+      const panel = container.querySelector('.dp2-popover');
+      assert.equal(panel?.dataset.open, 'false', 'mounted before the opening microtask');
+      flushSync(() => root.render(render(false)));
+      assert.equal(panel.isConnected, true, 'exit microtask has not run yet');
     });
     assert.equal(container.querySelector('.dp2-popover'), null);
   });

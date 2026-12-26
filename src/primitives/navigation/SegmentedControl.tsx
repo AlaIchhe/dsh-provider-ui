@@ -141,13 +141,8 @@ export function useSlidingHighlight(activeKey?: string): {
     group.style.removeProperty('--dp2-highlight-h');
   }, [cancelFrames]);
 
-  useLayoutEffect(() => {
-    if (activeKey === undefined) {
-      measureAndPlace();
-    } else {
-      measureAndPlace();
-    }
-  }, [activeKey, measureAndPlace]);
+  // Selection changes move the highlight even when no element resizes.
+  useLayoutEffect(measureAndPlace, [activeKey, measureAndPlace]);
 
   useLayoutEffect(() => {
     const group = groupRef.current;

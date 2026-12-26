@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface UseSettingsDraftOptions<T> {
   readonly source: T;
+  /** Keep this callback stable per target to deduplicate saves across renders. */
   readonly onSave: (draft: T) => void | Promise<void>;
   readonly isEqual?: (a: T, b: T) => boolean;
 }
@@ -42,11 +43,12 @@ export function useSettingsDraft<T>({
 
   const mountedRef = useRef(true);
   const draftRef = useRef(draft);
-  const onSaveRef = useRef(onSave);
-  const isEqualRef = useRef(isEqual);
   const prevSourceRef = useRef(source);
-  const saveTokenRef = useRef(0);
-  const inFlightRef = useRef<{ snapshot: T; promise: Promise<boolean> } | null>(null);
+  const inFlightRef = useRef<{
+    snapshot: T;
+    target: typeof onSave;
+    promise: Promise<boolean>;
+  } | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -57,23 +59,15 @@ export function useSettingsDraft<T>({
 
   useEffect(() => {
     draftRef.current = draft;
-    onSaveRef.current = onSave;
-    isEqualRef.current = isEqual;
-  }, [draft, isEqual, onSave]);
+  }, [draft]);
 
   useEffect(() => {
     const prevSource = prevSourceRef.current;
     prevSourceRef.current = source;
     if (!Object.is(prevSource, source)) {
-      setDraftState((current) => {
-        if (isEqualRef.current(current, prevSource)) {
-          draftRef.current = source;
-          return source;
-        }
-        return current;
-      });
+      setDraftState((current) => isEqual(current, prevSource) ? source : current);
     }
-  }, [source]);
+  }, [isEqual, source]);
 
   const setDraft = useCallback((next: T | ((prev: T) => T)) => {
     setError(null);
@@ -98,42 +92,32 @@ export function useSettingsDraft<T>({
   const save = useCallback((): Promise<boolean> => {
     const snapshot = draftRef.current;
     const active = inFlightRef.current;
-    if (active && isEqualRef.current(active.snapshot, snapshot)) {
+    if (active && active.target === onSave && isEqual(active.snapshot, snapshot)) {
       return active.promise;
     }
 
-    const token = ++saveTokenRef.current;
-    const run = async (): Promise<boolean> => {
-      if (active) {
-        await active.promise.catch(() => false);
-      }
-      if (mountedRef.current) {
-        setSaving(true);
-        setError(null);
-      }
-      try {
-        await onSaveRef.current(snapshot);
-        if (mountedRef.current && saveTokenRef.current === token) {
-          setSaving(false);
-        }
-        return true;
-      } catch (err) {
-        if (mountedRef.current && saveTokenRef.current === token) {
-          setError(err);
-          setSaving(false);
-        }
-        return false;
-      } finally {
-        if (inFlightRef.current?.promise === promise) {
-          inFlightRef.current = null;
-        }
-      }
+    setSaving(true);
+    setError(null);
+    const run = async () => {
+      if (active) await active.promise;
+      await onSave(snapshot);
     };
 
-    const promise = run();
-    inFlightRef.current = { snapshot, promise };
+    // Promise handlers run after registration, even when onSave throws synchronously.
+    const finish = (ok: boolean, failure: unknown) => {
+      if (inFlightRef.current?.promise === promise) {
+        inFlightRef.current = null;
+        if (mountedRef.current) {
+          setSaving(false);
+          if (!ok) setError(failure);
+        }
+      }
+      return ok;
+    };
+    const promise: Promise<boolean> = run().then(() => finish(true, null), (err) => finish(false, err));
+    inFlightRef.current = { snapshot, target: onSave, promise };
     return promise;
-  }, []);
+  }, [isEqual, onSave]);
 
   return {
     draft,

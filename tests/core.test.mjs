@@ -508,6 +508,84 @@ test('useSettingsDraft deduplicates identical concurrent saves and serializes ne
   });
 });
 
+test('useSettingsDraft keeps queued writes bound to their original save target', async () => {
+  await withDom(async ({ root }) => {
+    const calls = [];
+    const gate = Promise.withResolvers();
+    const saveA = (value) => {
+      calls.push(['A', value]);
+      return gate.promise;
+    };
+    const saveB = (value) => { calls.push(['B', value]); };
+    let state;
+    function Harness({ onSave }) {
+      state = useSettingsDraft({ source: 0, onSave });
+      return null;
+    }
+    const render = (onSave) => act(async () => { root.render(React.createElement(Harness, { onSave })); });
+    await render(saveA);
+    const writes = [];
+    await act(async () => {
+      state.setDraft(1);
+      writes.push(state.save());
+      state.setDraft(2);
+      writes.push(state.save());
+    });
+    await render(saveA);
+    assert.equal(state.save(), writes[1], 'same target and snapshot still share a queued write');
+    await render(saveB);
+    await act(async () => {
+      writes.push(state.save());
+      gate.resolve();
+      assert.deepEqual(await Promise.all(writes), [true, true, true]);
+    });
+    assert.deepEqual(calls, [['A', 1], ['A', 2], ['B', 2]]);
+  });
+});
+
+test('useSettingsDraft recovers from synchronous save errors without editing again', async () => {
+  await withDom(async ({ root }) => {
+    let state;
+    let attempts = 0;
+    const failure = new Error('invalid');
+    const onSave = () => { if (++attempts === 1) throw failure; };
+    function Harness() {
+      state = useSettingsDraft({ source: 0, onSave });
+      return null;
+    }
+    await act(async () => { root.render(React.createElement(Harness)); });
+    await act(async () => {
+      state.setDraft(1);
+      assert.equal(await state.save(), false);
+    });
+    assert.equal(state.error, failure);
+    assert.equal(state.saving, false);
+    await act(async () => { assert.equal(await state.save(), true); });
+    assert.equal(attempts, 2);
+    assert.equal(state.error, null);
+  });
+});
+
+test('useOptimisticSettings permanently retires confirmed writes without a revision', async () => {
+  await withDom(async ({ root }) => {
+    let state;
+    const commits = [];
+    function Harness({ enabled }) {
+      state = useOptimisticSettings({ source: { enabled }, onCommit: (patch) => { commits.push(patch); } });
+      return null;
+    }
+    const render = (enabled) => act(async () => { root.render(React.createElement(Harness, { enabled })); });
+    await render(false);
+    await act(async () => { await state.setField('enabled', true); });
+    assert.equal(state.value.enabled, true);
+    await render(true);
+    await render(false);
+    assert.equal(state.value.enabled, false);
+    await act(async () => { await state.setField('enabled', true); });
+    assert.deepEqual(commits, [{ enabled: true }, { enabled: true }]);
+  });
+});
+
 test('useOptimisticSettings supports custom rejectedMessage', async () => {
   await withDom(async ({ root }) => {
     let state;
