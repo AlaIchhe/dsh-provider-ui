@@ -89,7 +89,6 @@
 .dp2-settings-group-title {
   margin: 0 0 4px;
   color: var(--dpui-muted);
-  font-size: var(--dpui-fs-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 18px;
@@ -189,14 +188,10 @@
 
 .dp2-settings-row-description {
   color: var(--dpui-subtle);
-  font-size: var(--dpui-fs-xs);
-  line-height: 18px;
 }
 
 .dp2-settings-row-note {
   color: var(--dpui-muted);
-  font-size: var(--dpui-fs-xs);
-  line-height: 18px;
 }
 
 .dp2-settings-row-note[data-tone="accent"] {
@@ -217,9 +212,12 @@
   flex-wrap: wrap;
   gap: 4px 8px;
   color: var(--dpui-error);
-  font-size: var(--dpui-fs-xs);
-  line-height: 18px;
 }
+
+.dp2-settings-group-title,
+.dp2-settings-row-description,
+.dp2-settings-row-note,
+.dp2-settings-row-error { font-size: var(--dpui-fs-xs); line-height: 18px; }
 
 .dp2-settings-row-error-text {
   min-width: 0;
@@ -310,7 +308,6 @@
 .dp2-settings-panel {
   display: flex;
   flex-direction: column;
-  outline: none;
 }
 
 .dp2-settings-panel[data-active="true"][data-direction="forward"] {

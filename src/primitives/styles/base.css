@@ -17,6 +17,15 @@
   display: none !important;
 }
 
+.dp2-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 [data-dpui="v2"] :is(button, input, select, textarea, a, [tabindex]):focus-visible {
   outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dpui-accent));
   outline-offset: 2px;
@@ -33,36 +42,24 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-dpui="v2"],
-  [data-dpui="v2"] *,
-  [data-dpui="v2"] *::before,
-  [data-dpui="v2"] *::after,
-  [class^="dp2-"],
-  [class*=" dp2-"],
-  [class^="dp2-"] *,
-  [class*=" dp2-"] *,
-  [class^="dp2-"]::before,
-  [class*=" dp2-"]::before,
-  [class^="dp2-"]::after,
-  [class*=" dp2-"]::after {
+  :where([data-dpui="v2"], [class^="dp2-"], [class*=" dp2-"]),
+  :where([data-dpui="v2"], [class^="dp2-"], [class*=" dp2-"]) *,
+  :where([data-dpui="v2"], [class^="dp2-"], [class*=" dp2-"])::before,
+  :where([data-dpui="v2"], [class^="dp2-"], [class*=" dp2-"]) *::before,
+  :where([data-dpui="v2"], [class^="dp2-"], [class*=" dp2-"])::after,
+  :where([data-dpui="v2"], [class^="dp2-"], [class*=" dp2-"]) *::after {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
   }
 }
 
-body[data-dpui-motion="reduced"] [data-dpui="v2"],
-body[data-dpui-motion="reduced"] [data-dpui="v2"] *,
-body[data-dpui-motion="reduced"] [data-dpui="v2"] *::before,
-body[data-dpui-motion="reduced"] [data-dpui="v2"] *::after,
-body[data-dpui-motion="reduced"] [class^="dp2-"],
-body[data-dpui-motion="reduced"] [class*=" dp2-"],
-body[data-dpui-motion="reduced"] [class^="dp2-"] *,
-body[data-dpui-motion="reduced"] [class*=" dp2-"] *,
-body[data-dpui-motion="reduced"] [class^="dp2-"]::before,
-body[data-dpui-motion="reduced"] [class*=" dp2-"]::before,
-body[data-dpui-motion="reduced"] [class^="dp2-"]::after,
-body[data-dpui-motion="reduced"] [class*=" dp2-"]::after {
+body[data-dpui-motion="reduced"] :where([data-dpui="v2"], [class^="dp2-"], [class*=" dp2-"]),
+body[data-dpui-motion="reduced"] :where([data-dpui="v2"], [class^="dp2-"], [class*=" dp2-"]) *,
+body[data-dpui-motion="reduced"] :where([data-dpui="v2"], [class^="dp2-"], [class*=" dp2-"])::before,
+body[data-dpui-motion="reduced"] :where([data-dpui="v2"], [class^="dp2-"], [class*=" dp2-"]) *::before,
+body[data-dpui-motion="reduced"] :where([data-dpui="v2"], [class^="dp2-"], [class*=" dp2-"])::after,
+body[data-dpui-motion="reduced"] :where([data-dpui="v2"], [class^="dp2-"], [class*=" dp2-"]) *::after {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;

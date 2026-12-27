@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { useUi } from '../../context/index.js';
 import type { Tone } from '../../core/types.js';
@@ -101,6 +101,7 @@ export function ModelList({
   className,
 }: ModelListProps) {
   const { messages } = useUi();
+  const searchRef = useRef<HTMLInputElement>(null);
   const [internalSearch, setInternalSearch] = useState('');
   const [enabledOnly, setEnabledOnly] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set(defaultCollapsedGroups));
@@ -109,6 +110,10 @@ export function ModelList({
   const setQuery = (next: string) => {
     if (controlledSearch === undefined) setInternalSearch(next);
     onSearchChange?.(next);
+  };
+  const clearQuery = () => {
+    setQuery('');
+    searchRef.current?.focus();
   };
 
   const enabledSet = useMemo(() => toSet(enabledIds), [enabledIds]);
@@ -148,8 +153,9 @@ export function ModelList({
     () => filtered.filter((model) => !model.disabled),
     [filtered],
   );
-  const canEnableAny = actionableFiltered.some((model) => !enabledSet.has(model.id));
-  const canDisableAny = actionableFiltered.some((model) => enabledSet.has(model.id));
+  const enableItems = actionableFiltered.filter((model) => !enabledSet.has(model.id));
+  const disableItems = actionableFiltered.filter((model) => enabledSet.has(model.id));
+  const scopeCount = isFiltering ? ` (${actionableFiltered.length})` : '';
 
   const toggleGroup = (key: string) => {
     setCollapsed((prev) => {
@@ -169,13 +175,14 @@ export function ModelList({
           {searchable ? (
             <div className="dp2-model-search">
               <TextInput
+                ref={searchRef}
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Escape' && query.length > 0) {
                     event.preventDefault();
-                    setQuery('');
+                    clearQuery();
                   }
                 }}
                 placeholder={searchPlaceholder ?? messages.searchModels}
@@ -186,7 +193,7 @@ export function ModelList({
                   type="button"
                   className="dp2-model-search-clear"
                   aria-label={clearLabel ?? messages.clear}
-                  onClick={() => setQuery('')}
+                  onClick={clearQuery}
                 >
                   {clearLabel ?? messages.clear}
                 </button>
@@ -214,28 +221,18 @@ export function ModelList({
                 <Button
                   size="sm"
                   variant="subtle"
-                  disabled={!canEnableAny}
-                  onClick={() =>
-                    onBatchToggle(
-                      actionableFiltered.filter((m) => !enabledSet.has(m.id)).map((m) => m.id),
-                      true,
-                    )
-                  }
+                  disabled={!enableItems.length}
+                  onClick={() => onBatchToggle(enableItems.map((model) => model.id), true)}
                 >
-                  {enableAllLabel ?? messages.enableAll}
+                  {enableAllLabel ?? `${messages.enableAll}${scopeCount}`}
                 </Button>
                 <Button
                   size="sm"
                   variant="subtle"
-                  disabled={!canDisableAny}
-                  onClick={() =>
-                    onBatchToggle(
-                      actionableFiltered.filter((m) => enabledSet.has(m.id)).map((m) => m.id),
-                      false,
-                    )
-                  }
+                  disabled={!disableItems.length}
+                  onClick={() => onBatchToggle(disableItems.map((model) => model.id), false)}
                 >
-                  {disableAllLabel ?? messages.disableAll}
+                  {disableAllLabel ?? `${messages.disableAll}${scopeCount}`}
                 </Button>
               </>
             ) : null}
@@ -263,7 +260,12 @@ export function ModelList({
       ) : models.length === 0 ? (
         <div className="dp2-model-empty">{emptyState ?? messages.noModels}</div>
       ) : filtered.length === 0 ? (
-        <div className="dp2-model-empty">{noMatchesState ?? messages.noMatches}</div>
+        <div className="dp2-model-empty">
+          <span>{noMatchesState ?? messages.noMatches}</span>
+          <Button size="sm" variant="subtle" onClick={() => { clearQuery(); setEnabledOnly(false); }}>
+            {clearLabel ?? messages.clear}
+          </Button>
+        </div>
       ) : (
         <div className="dp2-model-groups">
           {buckets.map((bucket) => {

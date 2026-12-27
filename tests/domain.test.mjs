@@ -53,7 +53,7 @@ test('resolveQuotaTone distinguishes 0% error from unknown, disabled, and stale'
 });
 
 test('ModelList supports search, group folding, filtered-only batch toggle, and row actions', async () => {
-  await withDom(async ({ container, root }) => {
+  await withDom(async ({ container, root, document }) => {
     const models = [
       { id: 'm-fast', name: 'Fast Model', group: 'Core', tags: ['fast'] },
       { id: 'm-pro', name: 'Pro Model', group: 'Core', tags: [{ label: 'new', tone: 'brand' }] },
@@ -100,7 +100,7 @@ test('ModelList supports search, group folding, filtered-only batch toggle, and 
     assert.equal(container.querySelectorAll('.dp2-model-row').length, 1);
 
     const enableAllBtn = Array.from(container.querySelectorAll('.dp2-model-toolbar-actions button')).find(
-      (b) => b.textContent === 'Enable all',
+      (b) => b.textContent === 'Enable all (1)',
     );
     await act(async () => enableAllBtn.click());
     assert.deepEqual(batchCalls, [[['m-pro'], true]]);
@@ -108,6 +108,7 @@ test('ModelList supports search, group folding, filtered-only batch toggle, and 
     // Clear search button resets query
     await act(async () => container.querySelector('.dp2-model-search-clear').click());
     assert.equal(search, '');
+    assert.equal(document.activeElement, container.querySelector('.dp2-model-search input'));
   });
 });
 
@@ -416,8 +417,8 @@ test('ComposerQuotaPill supports compact mobile presentation and onOpenSettings 
 
     const pill = container.querySelector('.dp2-quota-pill');
     assert.equal(pill.getAttribute('data-compact'), 'true');
-    assert.equal(pill.getAttribute('aria-label'), '42%');
-    assert.equal(pill.querySelector('.dp2-quota-pill-label'), null);
+    assert.equal(pill.getAttribute('aria-label'), null);
+    assert.equal(pill.querySelector('.dp2-sr-only')?.textContent, '42%');
     assert.equal(pill.querySelector('.dp2-quota-pill-flag'), null);
     assert.ok(pill.querySelector('.dp2-quota-pill-bars'));
 

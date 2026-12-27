@@ -183,7 +183,7 @@ test('Basic form, feedback, and layout primitives render clean SSR markup', () =
   assert.match(html, /dp2-card"[^>]*data-active="true"/);
 });
 
-test('Field associates labels with controls without a dangling htmlFor', async () => {
+test('Field connects generated labels, descriptions, errors and required state', async () => {
   await withDom(async ({ container, root }) => {
     await act(async () =>
       root.render(
@@ -192,7 +192,7 @@ test('Field associates labels with controls without a dangling htmlFor', async (
           null,
           React.createElement(
             Field,
-            { label: 'Endpoint' },
+            { label: 'Endpoint', description: 'HTTPS only', required: true, error: 'Required' },
             React.createElement(TextInput, { defaultValue: '' }),
           ),
           React.createElement(
@@ -212,20 +212,24 @@ test('Field associates labels with controls without a dangling htmlFor', async (
     const fields = container.querySelectorAll('.dp2-field');
     assert.equal(fields.length, 3);
 
-    // Default mode wraps the control in a native <label> so it is associated.
-    const wrappingLabel = fields[0].closest('label');
-    assert.equal(wrappingLabel, fields[0]);
-    assert.equal(wrappingLabel.querySelector('.dp2-field-label')?.textContent, 'Endpoint');
-    assert.ok(wrappingLabel.querySelector('input'));
+    const input = fields[0].querySelector('input');
+    assert.equal(fields[0].tagName, 'DIV');
+    assert.equal(fields[0].querySelector('label')?.getAttribute('for'), input.id);
+    assert.deepEqual(input.getAttribute('aria-describedby').split(' '), [
+      fields[0].querySelector('.dp2-field-description').id,
+      fields[0].querySelector('.dp2-field-error').id,
+    ]);
+    assert.equal(input.required, true);
+    assert.equal(input.getAttribute('aria-invalid'), 'true');
 
     // Explicit div/htmlFor mode keeps the explicit association.
     const explicit = fields[1];
     assert.equal(explicit.querySelector('label')?.getAttribute('for'), 'token-input');
     assert.equal(explicit.querySelector('input')?.id, 'token-input');
 
-    // Div mode without htmlFor must not emit a dangling label[for].
-    assert.equal(fields[2].querySelector('label'), null);
-    assert.equal(fields[2].querySelector('.dp2-field-label')?.tagName, 'SPAN');
+    const textarea = fields[2].querySelector('textarea');
+    assert.equal(fields[2].querySelector('label')?.getAttribute('for'), textarea.id);
+    assert.ok(textarea.id);
   });
 });
 

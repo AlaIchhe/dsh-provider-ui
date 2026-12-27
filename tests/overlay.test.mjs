@@ -397,6 +397,7 @@ test('Popover cancels pending open microtask when closed rapidly before microtas
 
     await act(async () => { root.render(render(false)); });
     await act(async () => {
+      container.querySelector('#rapid-trigger').focus();
       flushSync(() => root.render(render(true)));
       const panel = container.querySelector('.dp2-popover');
       assert.equal(panel?.dataset.open, 'false', 'mounted before the opening microtask');
@@ -404,5 +405,6 @@ test('Popover cancels pending open microtask when closed rapidly before microtas
       assert.equal(panel.isConnected, true, 'exit microtask has not run yet');
     });
     assert.equal(container.querySelector('.dp2-popover'), null);
+    assert.equal(document.activeElement?.id, 'rapid-trigger');
   });
 });

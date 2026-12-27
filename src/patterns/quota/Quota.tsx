@@ -331,8 +331,6 @@ export function ComposerQuotaPill({
       : typeof title === 'string'
         ? title
         : undefined;
-  const resolvedAriaLabel = ariaLabel ?? (compactHideLabel ? fallbackLabel : undefined);
-
   const pillTrigger = (
     <button
       type="button"
@@ -342,11 +340,11 @@ export function ComposerQuotaPill({
       data-unavailable={unavailable ? 'true' : undefined}
       data-compact={isCompact ? 'true' : undefined}
       disabled={disabled}
-      aria-label={resolvedAriaLabel}
+      aria-label={ariaLabel}
       title={isCompact ? fallbackLabel : undefined}
     >
       <StatusDot tone={resolvedTone} />
-      {!compactHideLabel ? <span className="dp2-quota-pill-label">{label}</span> : null}
+      <span className={compactHideLabel ? 'dp2-sr-only' : 'dp2-quota-pill-label'}>{label}</span>
       {pillBars.length > 0 ? (
         <span
           className="dp2-quota-pill-bars"

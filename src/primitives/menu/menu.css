@@ -78,7 +78,8 @@
 
 .dp2-menu-item:focus-visible:not(:disabled):not([aria-disabled="true"]) {
   background: var(--dpui-hover);
-  outline: none;
+  outline: 2px solid var(--dpui-accent);
+  outline-offset: -2px;
 }
 
 .dp2-menu-item:active:not(:disabled):not([aria-disabled="true"]) {
@@ -103,16 +104,26 @@
 
 .dp2-menu-item[data-tone="danger"]:focus-visible:not(:disabled):not([aria-disabled="true"]) {
   background: var(--dsw-alias-interactive-bg-hover-danger, color-mix(in srgb, var(--dpui-error) 10%, transparent));
-  outline: none;
+  outline-color: var(--dpui-error);
 }
 
-.dp2-menu-item-icon {
+.dp2-menu-item-icon,
+.dp2-menu-item-trailing,
+.dp2-menu-item-chevron,
+.dp2-menu-item-check {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
+}
+
+.dp2-menu-item-icon,
+.dp2-menu-item-check {
   width: 14px;
   height: 14px;
+}
+
+.dp2-menu-item-icon {
   color: var(--dsw-alias-menu-icon, var(--dpui-muted));
 }
 
@@ -131,6 +142,10 @@
 .dp2-menu-item-label {
   color: inherit;
   font-weight: 400;
+}
+
+.dp2-menu-item-label,
+.dp2-menu-item-desc {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -140,9 +155,6 @@
   color: var(--dpui-subtle);
   font-size: var(--dpui-fs-xs);
   line-height: 16px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .dp2-menu-item-value {
@@ -159,30 +171,17 @@
 }
 
 .dp2-menu-item-trailing {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
   gap: 6px;
   color: var(--dpui-subtle);
 }
 
 .dp2-menu-item-chevron {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
   width: 12px;
   height: 12px;
   color: var(--dpui-subtle);
 }
 
 .dp2-menu-item-check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--dpui-text);
 }
 

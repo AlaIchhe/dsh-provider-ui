@@ -110,6 +110,23 @@ export interface MenuItemProps extends Omit<React.ComponentPropsWithRef<'button'
   readonly tone?: MenuItemTone;
 }
 
+function MenuContent({ label, children, description, value, icon, trailing }:
+  Pick<MenuItemProps, 'label' | 'children' | 'description' | 'value' | 'icon' | 'trailing'>) {
+  return (
+    <>
+      {icon !== undefined ? <span className="dp2-menu-item-icon" aria-hidden="true">{icon}</span> : null}
+      <span className="dp2-menu-item-copy">
+        <span className="dp2-menu-item-label">{label ?? children}</span>
+        {description !== undefined ? <span className="dp2-menu-item-desc">{description}</span> : null}
+      </span>
+      {value !== undefined ? (
+        <span className="dp2-menu-item-value" title={typeof value === 'string' ? value : undefined}>{value}</span>
+      ) : null}
+      {trailing !== undefined ? <span className="dp2-menu-item-trailing">{trailing}</span> : null}
+    </>
+  );
+}
+
 export function MenuItem({
   label,
   description,
@@ -126,7 +143,6 @@ export function MenuItem({
   ...rest
 }: MenuItemProps) {
   useMenuStyles();
-  const content = label ?? children;
   const showChevron = submenu ?? paneKey !== undefined;
 
   return (
@@ -139,25 +155,7 @@ export function MenuItem({
       data-tone={tone !== 'default' ? tone : undefined}
       className={join('dp2-menu-item', className)}
     >
-      {icon !== undefined ? (
-        <span className="dp2-menu-item-icon" aria-hidden="true">
-          {icon}
-        </span>
-      ) : null}
-      <span className="dp2-menu-item-copy">
-        <span className="dp2-menu-item-label">{content}</span>
-        {description !== undefined ? (
-          <span className="dp2-menu-item-desc">{description}</span>
-        ) : null}
-      </span>
-      {value !== undefined ? (
-        <span className="dp2-menu-item-value" title={typeof value === 'string' ? value : undefined}>
-          {value}
-        </span>
-      ) : null}
-      {trailing !== undefined ? (
-        <span className="dp2-menu-item-trailing">{trailing}</span>
-      ) : null}
+      <MenuContent {...{ label, description, value, icon, trailing }}>{children}</MenuContent>
       {showChevron ? (
         <span className="dp2-menu-item-chevron" aria-hidden="true">
           <ChevronRightIcon />
@@ -193,7 +191,6 @@ export function MenuRadioItem({
   ...rest
 }: MenuRadioItemProps) {
   useMenuStyles();
-  const content = label ?? children;
 
   return (
     <button
@@ -208,20 +205,7 @@ export function MenuRadioItem({
       data-loading={loading ? 'true' : undefined}
       className={join('dp2-menu-item', 'dp2-menu-radio-item', className)}
     >
-      {icon !== undefined ? (
-        <span className="dp2-menu-item-icon" aria-hidden="true">
-          {icon}
-        </span>
-      ) : null}
-      <span className="dp2-menu-item-copy">
-        <span className="dp2-menu-item-label">{content}</span>
-        {description !== undefined ? (
-          <span className="dp2-menu-item-desc">{description}</span>
-        ) : null}
-      </span>
-      {trailing !== undefined ? (
-        <span className="dp2-menu-item-trailing">{trailing}</span>
-      ) : null}
+      <MenuContent {...{ label, description, icon, trailing }}>{children}</MenuContent>
       <span className="dp2-menu-item-check" aria-hidden="true">
         {loading ? <span className="dp2-menu-item-spinner" /> : checked ? <CheckIcon /> : null}
       </span>
@@ -255,7 +239,6 @@ export function MenuSwitchItem({
 }: MenuSwitchItemProps) {
   useMenuStyles();
   const [moved, setMoved] = useState(false);
-  const content = label ?? children;
 
   return (
     <button
@@ -277,17 +260,7 @@ export function MenuSwitchItem({
         }
       }}
     >
-      {icon !== undefined ? (
-        <span className="dp2-menu-item-icon" aria-hidden="true">
-          {icon}
-        </span>
-      ) : null}
-      <span className="dp2-menu-item-copy">
-        <span className="dp2-menu-item-label">{content}</span>
-        {description !== undefined ? (
-          <span className="dp2-menu-item-desc">{description}</span>
-        ) : null}
-      </span>
+      <MenuContent {...{ label, description, icon }}>{children}</MenuContent>
       <span className="dp2-menu-switch-track" aria-hidden="true">
         <span className="dp2-menu-switch-thumb" />
       </span>

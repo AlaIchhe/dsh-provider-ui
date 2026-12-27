@@ -52,79 +52,42 @@
 }
 
 @media (hover: hover) {
-  .dp2-button:hover:not(:disabled) {
-    border-color: var(--dpui-border-hover);
-    background: var(--dpui-plate-hover);
-  }
-}
-
-.dp2-button:active:not(:disabled) {
-  background: var(--dpui-active);
-}
-
-.dp2-button[data-variant="primary"] {
-  background: var(--dpui-accent);
-  border-color: transparent;
-  color: var(--dpui-on-accent);
-}
-
-@media (hover: hover) {
   .dp2-button[data-variant="primary"]:hover:not(:disabled) {
     filter: brightness(1.06);
   }
-}
-
-.dp2-button[data-variant="subtle"] {
-  background: transparent;
-  border-color: var(--dpui-border);
-}
-
-@media (hover: hover) {
+  .dp2-button:not([data-variant]):hover:not(:disabled),
+  .dp2-button[data-variant="default"]:hover:not(:disabled) {
+    border-color: var(--dpui-border-hover);
+    background: var(--dpui-plate-hover);
+  }
   .dp2-button[data-variant="subtle"]:hover:not(:disabled) {
     background: var(--dpui-hover);
   }
-}
-
-.dp2-button[data-variant="ghost"] {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  color: var(--dpui-muted);
-}
-
-@media (hover: hover) {
   .dp2-button[data-variant="ghost"]:hover:not(:disabled) {
     background: var(--dpui-hover);
     color: var(--dpui-text);
   }
+  .dp2-button[data-variant="danger"]:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dpui-error) 14%, transparent);
+    border-color: color-mix(in srgb, var(--dpui-error) 55%, transparent);
+  }
+  .dp2-button[data-confirming="true"]:hover:not(:disabled) {
+    background: var(--dpui-error);
+    filter: brightness(1.06);
+  }
 }
 
+.dp2-button:active:not(:disabled) { background: var(--dpui-active); }
+.dp2-button[data-variant="primary"] { background: var(--dpui-accent); border-color: transparent; color: var(--dpui-on-accent); }
+.dp2-button[data-variant="subtle"] { background: transparent; border-color: var(--dpui-border); }
+.dp2-button[data-variant="ghost"] { background: transparent; border-color: transparent; box-shadow: none; color: var(--dpui-muted); }
 .dp2-button[data-variant="danger"] {
   color: var(--dpui-error);
   border-color: color-mix(in srgb, var(--dpui-error) 35%, transparent);
   background: color-mix(in srgb, var(--dpui-error) 7%, transparent);
   box-shadow: none;
 }
-
-@media (hover: hover) {
-  .dp2-button[data-variant="danger"]:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--dpui-error) 14%, transparent);
-    border-color: color-mix(in srgb, var(--dpui-error) 55%, transparent);
-  }
-}
-
-.dp2-button[data-confirming="true"] {
-  background: var(--dpui-error);
-  border-color: var(--dpui-error);
-  color: var(--dpui-on-color);
-}
-
-@media (hover: hover) {
-  .dp2-button[data-confirming="true"]:hover:not(:disabled) {
-    background: var(--dpui-error);
-    filter: brightness(1.06);
-  }
-}
+.dp2-button[data-confirming="true"] { background: var(--dpui-error); border-color: var(--dpui-error); color: var(--dpui-on-color); }
 
 .dp2-button:disabled {
   cursor: not-allowed;

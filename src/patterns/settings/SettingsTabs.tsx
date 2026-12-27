@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { SegmentGroup, useSlidingHighlight } from '../../primitives/navigation/index.js';
 
@@ -34,15 +34,17 @@ export function SettingsTabs<T extends string>({
   ariaLabel = 'Settings sections',
   className,
 }: SettingsTabsProps<T>) {
+  const valid = (id: T | undefined): id is T =>
+    id !== undefined && tabs.some((tab) => tab.id === id && !tab.disabled);
   const [internalValue, setInternalValue] = useState<T | undefined>(() => {
     const candidate = value ?? defaultValue;
-    if (candidate !== undefined && tabs.some((tab) => tab.id === candidate && !tab.disabled)) {
-      return candidate;
-    }
-    return firstEnabled(tabs);
+    return valid(candidate) ? candidate : firstEnabled(tabs);
   });
-  const activeValue = value ?? internalValue ?? firstEnabled(tabs);
+  const selectedValue = value ?? internalValue;
+  const activeValue = valid(selectedValue) ? selectedValue : firstEnabled(tabs);
+  if (value === undefined && activeValue !== internalValue) setInternalValue(activeValue);
   const activeIndex = tabs.findIndex((tab) => tab.id === activeValue);
+  const recoverFocus = selectedValue !== undefined && !valid(selectedValue);
   const [navState, setNavState] = useState<{
     readonly index: number;
     readonly direction: 'forward' | 'back' | 'none';
@@ -50,6 +52,12 @@ export function SettingsTabs<T extends string>({
   const baseId = useId();
   const { ref } = useSlidingHighlight(activeValue);
   const buttonsRef = useRef<Array<HTMLButtonElement | null>>([]);
+  useLayoutEffect(() => {
+    const active = document.activeElement as HTMLElement | null;
+    if (recoverFocus && (!active || active === document.body || !active.isConnected || active.matches(':disabled'))) {
+      buttonsRef.current[activeIndex]?.focus();
+    }
+  }, [activeIndex, recoverFocus]);
 
   // Derive directional transition purely from previous rendered index (React 19 StrictMode safe)
   let direction = navState.direction;

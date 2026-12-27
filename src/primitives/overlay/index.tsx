@@ -48,6 +48,29 @@ function restoreFocus(
   });
 }
 
+function useRestoreOnExternalClose(
+  open: boolean,
+  openRef: React.RefObject<boolean>,
+  handledCloseRef: React.RefObject<boolean>,
+  openerRef: React.RefObject<HTMLElement | null>,
+  panelRef: React.RefObject<HTMLDivElement | null>,
+) {
+  const wasOpen = useRef(open);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (open && active && active !== document.body) openerRef.current = active as HTMLElement;
+  }, [open, openerRef]);
+  useEffect(() => {
+    const active = document.activeElement as HTMLElement | null;
+    if (wasOpen.current && !open && !handledCloseRef.current &&
+      (!active || active === document.body || !active.isConnected || panelRef.current?.contains(active))) {
+      restoreFocus(openerRef, openRef);
+    }
+    wasOpen.current = open;
+    handledCloseRef.current = false;
+  }, [open, openRef, handledCloseRef, openerRef, panelRef]);
+}
+
 function useAnimatedPresence(open: boolean, ref: React.RefObject<HTMLElement | null>) {
   const [present, setPresent] = useState(open);
   const [visible, setVisible] = useState(open);
@@ -162,6 +185,7 @@ export function Popover({
   const triggerRef = useRef<HTMLElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const handledCloseRef = useRef(false);
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : uncontrolledOpen;
@@ -171,6 +195,7 @@ export function Popover({
   useEffect(() => {
     openRef.current = open;
   }, [open]);
+  useRestoreOnExternalClose(open, openRef, handledCloseRef, openerRef, panelRef);
   const instanceId = useId();
   const id = `dp2-popover-${instanceId}`;
   const titleId = `${id}-title`;
@@ -181,6 +206,7 @@ export function Popover({
     (next: boolean) => {
       if (next && !canOpen(triggerRef.current)) return;
       if (next) openerRef.current = triggerRef.current;
+      else handledCloseRef.current = true;
       openRef.current = next;
       if (!isControlled) setUncontrolledOpen(next);
       onOpenChange?.(next);
@@ -323,6 +349,7 @@ export function Popover({
     ref: setTriggerNode,
     'aria-haspopup': 'dialog',
     'aria-expanded': open,
+    'aria-controls': open ? id : undefined,
     onClick: (event: React.MouseEvent) => {
       existingOnClick?.(event);
       if (!event.defaultPrevented) setOpen(!open);
@@ -464,11 +491,13 @@ export function Modal({
   const resolvedCloseLabel = closeLabel ?? ui.messages.close;
   const panelRef = useRef<HTMLDivElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const handledCloseRef = useRef(false);
   const { present, visible } = useAnimatedPresence(open, panelRef);
   const openRef = useRef(open);
   useEffect(() => {
     openRef.current = open;
   }, [open]);
+  useRestoreOnExternalClose(open, openRef, handledCloseRef, openerRef, panelRef);
   const instanceId = useId();
   const id = `dp2-modal-${instanceId}`;
   const titleId = `${id}-title`;
@@ -476,6 +505,7 @@ export function Modal({
   const releaseRef = useRef<(() => void) | null>(null);
 
   const requestClose = useCallback(() => {
+    handledCloseRef.current = true;
     openRef.current = false;
     onOpenChange?.(false);
     restoreFocus(openerRef, openRef);
@@ -547,12 +577,6 @@ export function Modal({
       }
     };
   }, [handleKeyDown, open, present, ui.portal]);
-
-  useLayoutEffect(() => {
-    if (open && typeof document !== 'undefined' && document.activeElement && document.activeElement !== document.body) {
-      openerRef.current = document.activeElement as HTMLElement;
-    }
-  }, [open]);
 
   const panel = present ? (
     <div

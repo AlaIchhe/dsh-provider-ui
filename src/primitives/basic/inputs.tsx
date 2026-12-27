@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { isValidElement, useId, useState } from 'react';
 import type React from 'react';
 import { useUi } from '../../context/index.js';
-import { join, toAriaLabel } from './utils.js';
+import { connectControl, join, toAriaLabel } from './utils.js';
 
 export interface TextInputProps extends React.ComponentPropsWithRef<'input'> {}
 
@@ -94,59 +94,31 @@ export interface FieldProps extends React.HTMLAttributes<HTMLElement> {
   readonly error?: React.ReactNode;
   readonly htmlFor?: string;
   readonly required?: boolean;
-  /**
-   * Wrapper element. Defaults to `<label>` when `htmlFor` is omitted so the
-   * label is natively associated with its control; pass `'div'` for multiple
-   * controls or custom layouts.
-   */
+  /** Defaults to generated-id association, safe for composite controls. */
   readonly as?: 'label' | 'div';
 }
 
-export function Field({
-  label,
-  description,
-  error,
-  htmlFor,
-  required,
-  as,
-  children,
-  className,
-  ...rest
-}: FieldProps) {
-  const useDiv = as === 'div' || htmlFor !== undefined;
-  const labelContent =
-    label !== undefined ? (
-      <>
-        {label}
-        {required ? <span className="dp2-field-required" aria-hidden="true">*</span> : null}
-      </>
-    ) : null;
-
-  if (useDiv) {
-    return (
-      <div {...rest} className={join('dp2-field', className)} data-invalid={error !== undefined ? 'true' : undefined}>
-        {labelContent !== null ? (
-          htmlFor !== undefined ? (
-            <label className="dp2-field-label" htmlFor={htmlFor}>{labelContent}</label>
-          ) : (
-            <span className="dp2-field-label">{labelContent}</span>
-          )
-        ) : null}
-        {description !== undefined ? <div className="dp2-field-description">{description}</div> : null}
-        <div className="dp2-field-control" data-field-id={htmlFor}>{children}</div>
-        {error !== undefined ? <div className="dp2-field-error" role="alert">{error}</div> : null}
-      </div>
-    );
-  }
-
+export function Field({ label, description, error, htmlFor, required, as = 'div', children, className, ...rest }: FieldProps) {
+  const baseId = useId();
+  const childId = isValidElement<{ id?: string }>(children) ? children.props.id : undefined;
+  const controlId = childId ?? htmlFor ?? `${baseId}-control`;
+  const labelId = `${baseId}-label`, detailId = `${baseId}-description`, errorId = `${baseId}-error`;
+  const Component = as, Label = as === 'div' ? 'label' : 'span';
+  const content = connectControl(children, {
+    id: controlId, labelledBy: label !== undefined ? labelId : undefined,
+    describedBy: join(description !== undefined && detailId, error !== undefined && errorId),
+    invalid: error !== undefined, required,
+  });
   return (
-    <label {...rest} className={join('dp2-field', className)} data-invalid={error !== undefined ? 'true' : undefined}>
-      {labelContent !== null ? (
-        <span className="dp2-field-label">{labelContent}</span>
+    <Component {...rest} className={join('dp2-field', className)} data-invalid={error !== undefined ? 'true' : undefined}>
+      {label !== undefined ? (
+        <Label id={labelId} className="dp2-field-label" htmlFor={as === 'div' ? controlId : undefined}>
+          {label}{required ? <span className="dp2-field-required" aria-hidden="true">*</span> : null}
+        </Label>
       ) : null}
-      {description !== undefined ? <span className="dp2-field-description">{description}</span> : null}
-      {children}
-      {error !== undefined ? <span className="dp2-field-error" role="alert">{error}</span> : null}
-    </label>
+      {description !== undefined ? <div id={detailId} className="dp2-field-description">{description}</div> : null}
+      <div className="dp2-field-control" data-field-id={controlId}>{content}</div>
+      {error !== undefined ? <div id={errorId} className="dp2-field-error" role="alert">{error}</div> : null}
+    </Component>
   );
 }

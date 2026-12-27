@@ -1,5 +1,7 @@
+import { useId } from 'react';
 import type React from 'react';
 import { useUi } from '../../context/index.js';
+import { connectControl, join } from '../../primitives/basic/utils.js';
 
 export interface SettingsRowProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
   readonly title: React.ReactNode;
@@ -51,10 +53,17 @@ export function SettingsRow({
   const { messages } = useUi();
   const content = control ?? children;
   const hasError = error !== undefined && error !== null && error !== false;
-  const classes = ['dp2-settings-row', className].filter(Boolean).join(' ');
+  const id = useId(), titleId = `${id}-title`, descriptionId = `${id}-description`;
+  const noteId = `${id}-note`, errorId = `${id}-error`;
+  const invalid = hasError || noteTone === 'error';
+  const controlContent = connectControl(content, {
+    labelledBy: titleId,
+    describedBy: join(description !== undefined && descriptionId, note !== undefined && noteId, hasError && errorId),
+    invalid, disabled,
+  });
   return (
     <div
-      className={classes}
+      className={join('dp2-settings-row', className)}
       data-layout={layout}
       data-control-width={controlWidth}
       data-sub={sub ? 'true' : undefined}
@@ -68,18 +77,18 @@ export function SettingsRow({
         <div className="dp2-settings-row-head">
           <div className="dp2-settings-row-title-wrap">
             {lead !== undefined ? <div className="dp2-settings-row-lead">{lead}</div> : null}
-            <div className="dp2-settings-row-title">{title}</div>
+            <div id={titleId} className="dp2-settings-row-title">{title}</div>
           </div>
           {aside !== undefined ? <div className="dp2-settings-row-aside">{aside}</div> : null}
         </div>
-        {description !== undefined ? <div className="dp2-settings-row-description">{description}</div> : null}
+        {description !== undefined ? <div id={descriptionId} className="dp2-settings-row-description">{description}</div> : null}
         {note !== undefined ? (
-          <div className="dp2-settings-row-note" data-tone={noteTone}>
+          <div id={noteId} className="dp2-settings-row-note" data-tone={noteTone}>
             {note}
           </div>
         ) : null}
         {hasError ? (
-          <div className="dp2-settings-row-error" role="alert">
+          <div id={errorId} className="dp2-settings-row-error" role="alert">
             <span className="dp2-settings-row-error-text">{error}</span>
             {onRetry ? (
               <button
@@ -95,8 +104,8 @@ export function SettingsRow({
         ) : null}
       </div>
       {content !== undefined ? (
-        <div className="dp2-settings-row-control" aria-busy={busy ? 'true' : undefined}>
-          {content}
+        <div className="dp2-settings-row-control" aria-busy={busy || undefined} inert={disabled || undefined}>
+          {controlContent}
         </div>
       ) : null}
     </div>

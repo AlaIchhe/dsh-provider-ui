@@ -97,6 +97,10 @@ test('SettingsRow supports optimistic busy state, inline alert error, and locali
     const alert = container.querySelector('[role="alert"]');
     assert.ok(alert);
     assert.match(alert.textContent, /Save failed: version conflict/);
+    const control = container.querySelector('.dp2-settings-row-control button');
+    assert.equal(control.getAttribute('aria-labelledby'), row.querySelector('.dp2-settings-row-title').id);
+    assert.equal(control.getAttribute('aria-describedby'), alert.id);
+    assert.equal(control.getAttribute('aria-invalid'), 'true');
     const retryBtn = container.querySelector('.dp2-settings-row-retry');
     assert.equal(retryBtn.textContent, '重试');
     assert.equal(retryBtn.disabled, false);
@@ -112,6 +116,9 @@ test('SettingsRow supports optimistic busy state, inline alert error, and locali
       }));
     });
     assert.equal(container.querySelector('.dp2-settings-row-retry').disabled, true);
+    await act(async () => root.render(render({ disabled: true })));
+    assert.equal(control.disabled, true);
+    assert.ok(control.closest('[inert]'));
   });
 });
 
@@ -238,7 +245,7 @@ test('PreviewCards and DirtyBar respect pressed semantics and UiProvider message
 });
 
 test('SettingsTabs preserves directional animation under React.StrictMode controlled updates', async () => {
-  await withDom(async ({ container, root }) => {
+  await withDom(async ({ container, root, document }) => {
     const tabs = [
       { id: 'general', label: 'General', content: 'General body' },
       { id: 'models', label: 'Models', content: 'Models body' },
@@ -258,5 +265,16 @@ test('SettingsTabs preserves directional animation under React.StrictMode contro
 
     await act(async () => { root.render(render('general')); });
     assert.equal(container.querySelector('[role="tabpanel"]').getAttribute('data-direction'), 'back');
+    await act(async () => { root.render(render('removed')); });
+    assert.equal(container.querySelector('[role="tab"]').getAttribute('aria-selected'), 'true');
+    assert.equal(container.querySelector('[role="tab"]').tabIndex, 0);
+    container.querySelector('[role="tab"]').focus();
+    await act(async () => root.render(React.createElement(SettingsTabs, { tabs: tabs.slice(1), value: 'general' })));
+    assert.equal(document.activeElement?.textContent, 'Models');
+    const outside = document.createElement('button');
+    container.append(outside);
+    container.querySelector('[role="tabpanel"]').focus();
+    await act(async () => outside.focus());
+    assert.equal(document.activeElement, outside);
   });
 });
