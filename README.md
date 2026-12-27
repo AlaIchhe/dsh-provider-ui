@@ -1,12 +1,12 @@
 # dsh-provider-ui
 
-Decoupled, provider-agnostic React UI kit for **DeepSeek Harness (DSH) `^0.3.0-rc.1 || ^0.4.0-alpha.1`** model-provider plugins.
+Decoupled, provider-agnostic React UI kit for **DeepSeek Harness (DSH) `^0.4.0-rc.1`** model-provider plugins.
 
 Built directly on DSH's official `--dsw-alias-*` theme tokens with **zero runtime dependencies**, layered CSS (`@layer dpui`), zoom-aware cross-plugin overlays, and native DSH preference-row ergonomics.
 
 ## Compatibility
 
-- **DSH**: `engines.dsh` is declared as `^0.3.0-rc.1 || ^0.4.0-alpha.1` (accepts `0.3.x` and `0.4.0-alpha.1+` / `0.4.x` releases; verified on `0.4.0-alpha.2`). Contract types and runtime smoke tests use `^0.4.0-alpha.1` devDependencies and `@deepseek-ai/cordis ^4.2.2-alpha.3`.
+- **DSH**: `engines.dsh` requires `^0.4.0-rc.1`. Contract and runtime tests use DSH `0.4.0-rc.1` client packages and Cordis `4.3.0`.
 - **Node**: `>=24.22.3`
 - **React**: peer dependency `^19.3.1`
 
@@ -34,10 +34,10 @@ Peer dependency: `react ^19.3.1`.
 | `dsh-provider-ui/core` | Tokens, `mountProviderUiStyles`, `motionMs`, overlay positioning & zoom, `useOptimisticSettings`, `useCommittedInput`, `useSettingsDraft` |
 | `dsh-provider-ui/context` | `UiProvider`, `UiRoot`, `useUi` |
 | `dsh-provider-ui/primitives` | `Button`, `ConfirmButton`, `Switch`, `TextInput`, `SecretInput`, `Textarea`, `Select`, `Field`, `Tag`, `Chip`, `StatusDot`, `Notice`, `CodeBlock`, `KeyValueRow`, `Text`, `EmptyState`, `Stack`, `Row`, `Grid`, `Card`, `MenuGroup`, `MenuItem`, `MenuRadioItem`, `MenuSwitchItem`, `MenuDivider`, `SegmentGroup`, `SegmentedControl`, `Popover`, `PopoverItem`, `PopoverDivider`, `Modal` |
-| `dsh-provider-ui/settings` | `SettingsPage`, `SettingsTabs`, `SettingsGroup`, `SettingsRow`, `PreviewCards`, `DirtyBar` |
+| `dsh-provider-ui/settings` | `AccountCard`, `SettingsPage`, `SettingsTabs`, `SettingsGroup`, `SettingsRow`, `PreviewCards`, `DirtyBar` |
 | `dsh-provider-ui/models` | `ModelList` |
-| `dsh-provider-ui/quota` | `QuotaProgressBar`, `SegmentedQuotaBar`, `ComposerQuotaPill`, `TurnUsageLine`, `resolveQuotaTone` |
-| `dsh-provider-ui/dsh` | `registerProviderSettings`, `commitDshConfigForm`, `toDshSettingsPathOps`, `registerComposerQuotaSlot`, `registerComposerTopDockSlot`, `registerComposerDockSlot`, `registerTurnTailSlot`, `registerAssistantActionSlot`, `registerModelMenuOptionSlot`, `registerModelMenuPaneSlot`, `registerModelsProviderCardSlot`, `registerModelsFooterSlot`, `registerPluginDetailSectionSlot`, `registerPluginBundleSettingsSlot`, `registerPluginBundleActivationSlot`, `registerPluginDetailBadgeSlot`, `registerPluginDetailActionsSlot`, `registerQuotaNoticeSlot`, DSH 0.3.x/0.4.x slot constants & portable service types (`DshPluginChangesService`, `DshPluginNavigationService`) |
+| `dsh-provider-ui/quota` | `QuotaGrid`, `QuotaGroup`, `QuotaProgressBar`, `SegmentedQuotaBar`, `ComposerQuotaPill`, `TurnUsageLine`, `resolveQuotaTone` |
+| `dsh-provider-ui/dsh` | `registerProviderSettings`, `commitDshConfigForm`, `toDshSettingsPathOps`, `registerComposerQuotaSlot`, `registerComposerTopDockSlot`, `registerComposerDockSlot`, `registerTurnTailSlot`, `registerAssistantActionSlot`, `registerModelMenuOptionSlot`, `registerModelMenuPaneSlot`, `registerModelsProviderCardSlot`, `registerModelsFooterSlot`, `registerPluginDetailSectionSlot`, `registerPluginBundleSettingsSlot`, `registerPluginBundleActivationSlot`, `registerPluginDetailBadgeSlot`, `registerPluginDetailActionsSlot`, `registerQuotaNoticeSlot`, DSH slot constants & portable service types (`DshPluginChangesService`, `DshPluginNavigationService`) |
 | `dsh-provider-ui/styles.css` | Pre-built `@layer dpui` stylesheet (also auto-mounted by `UiRoot`) |
 
 ## Quick Start
@@ -200,7 +200,7 @@ export function apply(ctx: DshClientContext) {
 
 ### 2. Register Composer Quota Pill (`conversation.input.right`)
 
-`registerComposerQuotaSlot` automatically bridges DSH `0.3.x / 0.4.x`'s `useDocumentPortal`, `useDocumentViewport`, `useTheme`, `useMobile`, and `useMediaQuery` into `UiContext`—no manual portal prop drilling required.
+`registerComposerQuotaSlot` bridges DSH's `useDocumentPortal`, `useDocumentViewport`, `useTheme`, and `useMobile` into `UiContext`. The slot component also receives `useMediaQuery` directly.
 
 ```tsx
 import {
@@ -232,6 +232,14 @@ export function apply(ctx: DshClientContext) {
 }
 ```
 
+## Account cards
+
+Use `AccountCard` inside `SettingsPage` or `UiRoot`. Only `title` is required. Pass localized React nodes for `avatar`, `badge`, `subtitle`, `status`, `actions`, `children` and `footer`. The plugin owns identity, permissions, account switching, refresh, formatting and confirmation. Nothing in the card fetches data or implies a particular account state.
+
+For one balance, render `QuotaProgressBar` directly. For multiple pools, put one `QuotaGroup` per pool inside `QuotaGrid`. It fits at most two columns and collapses to one in narrow panels. `percent` is remaining capacity, not usage; `null` means unknown. A positive balance below 1% displays as `<1%` unless you provide `valueText`.
+
+See the [plugin design guide and TSX examples (中文)](docs/ACCOUNT_DESIGN.md) · [Wide / dark](docs/accounts-dark.png) · [Narrow / light](docs/accounts-light.png).
+
 ## Theme Override Contract
 
 `dsh-provider-ui` is designed to be overridden by **any** DSH theme plugin without requiring coupling in either direction:
@@ -256,7 +264,7 @@ tokens/generated (0) -> core (1) -> context (2) -> primitives (3) -> patterns (4
 npm run build             # Generate tokens & layered CSS + compile TypeScript
 npm run lint              # Fast Rust linting via Oxlint (TypeScript, React 19, Hooks, a11y)
 npm run check:invariants  # Enforce layer boundaries, DSH token whitelist, and CSS AST rules
-npm run check:contracts   # Type-check adapter contracts against DSH ^0.4.0-alpha.1 client packages
+npm run check:contracts   # Type-check adapter contracts against DSH 0.4.0-rc.1 client packages
 npm run test:host         # Run real DSH Cordis + SlotRegistry + uiRenderer runtime integration tests
 npm run check:package     # Pack tarball, install into an isolated consumer, verify all exports & styles.css
 npm run check             # Full build + lint + invariants + contracts + unit + host runtime + package smoke test

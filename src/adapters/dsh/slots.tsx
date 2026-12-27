@@ -247,10 +247,7 @@ export function registerComposerDockSlot<P extends DshComposerDockSlotProps>(
  * Returns `undefined` when unavailable or not yet populated.
  */
 export function readTurnTailData(turn: DshTurnLocation): DshTurnTailChatData | undefined {
-  const get = turn?.data?.get as ((key: string) => unknown) | undefined;
-  if (typeof get !== 'function') return undefined;
-  const value = get.call(turn.data, TURN_TAIL_DATA_KEY);
-  return value && typeof value === 'object' ? (value as DshTurnTailChatData) : undefined;
+  return turn.data.get(TURN_TAIL_DATA_KEY);
 }
 
 /** Register a session-scoped contribution before a completed Turn's action row. Return null when empty. */
@@ -302,7 +299,7 @@ export function registerPluginDetailSectionSlot<P extends DshPluginDetailSection
   return registerListSlot(ctx, PLUGIN_DETAIL_SECTION_SLOT, meta, Component, true);
 }
 
-/** Register additional settings on a bundle's Plugins page after its own config and before its rows (DSH 0.4+). */
+/** Register additional settings on a bundle's Plugins page after its own config and before its rows. */
 export function registerPluginBundleSettingsSlot<P extends DshPluginBundleSettingsSlotProps>(
   ctx: DshClientContext<'plugins.bundle.settings'>, meta: PluginBundleSettingsSlotMeta, Component: React.ComponentType<P>,
 ): Disposer {

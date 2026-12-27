@@ -1,9 +1,30 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type React from 'react';
 import { UiRoot, useUi } from '../../context/index.js';
 import type { Tone } from '../../core/types.js';
 import { Button, StatusDot, Tag } from '../../primitives/basic/index.js';
 import { Popover, type OverlayAlign, type OverlaySide } from '../../primitives/overlay/index.js';
+
+export type QuotaGridProps = React.HTMLAttributes<HTMLDivElement>;
+
+/** One or two columns based on available space, independent of the viewport. */
+export function QuotaGrid({ className, ...rest }: QuotaGridProps) {
+  return <div className={className ? `dp2-quota-grid ${className}` : 'dp2-quota-grid'} {...rest} />;
+}
+
+export interface QuotaGroupProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
+  readonly title: React.ReactNode;
+}
+
+export function QuotaGroup({ title, children, className, ...rest }: QuotaGroupProps) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className={className ? `dp2-quota-group ${className}` : 'dp2-quota-group'} {...rest}>
+      <div id={id} className="dp2-quota-group-title">{title}</div>
+      {children}
+    </div>
+  );
+}
 
 export interface ResolveQuotaToneOptions {
   readonly stale?: boolean;
@@ -64,6 +85,7 @@ export function QuotaProgressBar({
   const { messages } = useUi();
   const known = percent !== null && percent !== undefined && Number.isFinite(percent);
   const clamped = known ? clampPercent(percent) : 0;
+  const percentText = clamped > 0 && clamped < 1 ? '<1%' : `${Math.round(clamped)}%`;
   const resolvedTone = tone ?? resolveQuotaTone(percent, { stale, disabled });
   const stateLabel = disabled
     ? messages.disabled
@@ -86,7 +108,7 @@ export function QuotaProgressBar({
         <div className="dp2-quota-bar-head">
           <span className="dp2-quota-bar-label">{label}</span>
           <span className="dp2-quota-bar-value">
-            {valueText ?? (known ? `${Math.round(clamped)}%` : stateLabel)}
+            {valueText ?? (known ? percentText : stateLabel)}
             {stale && valueText !== undefined ? (
               <Tag tone="warn" className="dp2-quota-bar-badge">
                 {messages.stale}
@@ -100,7 +122,7 @@ export function QuotaProgressBar({
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={known ? Math.round(clamped) : undefined}
+        aria-valuenow={known ? clamped : undefined}
         aria-valuetext={typeof valueText === 'string' ? valueText : stateLabel}
         aria-label={typeof label === 'string' ? label : undefined}
       >

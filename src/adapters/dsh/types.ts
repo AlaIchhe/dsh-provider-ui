@@ -2,7 +2,7 @@ import type React from 'react';
 import type { OverlayViewport, UiMessages } from '../../core/index.js';
 import type { UiPortalComponent, UiThemeMode } from '../../context/index.js';
 
-// Portable projection of DSH 0.3.x / 0.4.x, verified against official types in tests/contracts/dsh.ts.
+// Portable DSH projection verified against official types in tests/contracts/dsh.ts.
 export type DshThemePreference = 'light' | 'dark' | 'system';
 export type DshFontRole = 'text' | 'code' | 'terminal';
 export type DshFontSizes = Readonly<Record<DshFontRole, number>>;
@@ -139,9 +139,9 @@ export interface DshObservableSnapshot<Value = unknown> {
   readonly subscribe: (listener: () => void) => Disposer;
 }
 export interface DshLocationDataSource<Value = unknown> extends DshObservableSnapshot<Value> {}
-export interface DshLocationDataStore {
-  get(key: never): unknown;
-  source(key: never): DshLocationDataSource<unknown>;
+export interface DshLocationDataStore<DataMap extends object = Record<never, never>> {
+  get<K extends keyof DataMap & string>(key: K): Readonly<DataMap[K]> | undefined;
+  source<K extends keyof DataMap & string>(key: K): DshLocationDataSource<Readonly<DataMap[K]> | undefined>;
 }
 export interface DshLocationBoundaryEvent {
   readonly seq: number;
@@ -161,7 +161,7 @@ export interface DshTurnLocation {
   readonly end: DshLocationBoundaryEvent | undefined;
   readonly status: 'open' | 'closed' | 'unknown';
   readonly steps: readonly DshStepLocation[];
-  readonly data: DshLocationDataStore;
+  readonly data: DshLocationDataStore<{ 'turn-tail': DshTurnTailChatData }>;
 }
 /** Portable projection of one provider/model route inside `turn-tail` token accounting. */
 export interface DshTurnTokenUsageRoute {

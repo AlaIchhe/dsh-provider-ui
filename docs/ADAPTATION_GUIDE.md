@@ -11,7 +11,7 @@
 
 | 项目 | 要求 | 说明 |
 | --- | --- | --- |
-| DSH 版本 | `engines.dsh: ^0.3.0-rc.1 \|\| ^0.4.0-alpha.1` | 契约类型与运行时测试对齐 DSH `0.3.x` / `0.4.x` 客户端插槽协议 |
+| DSH 版本 | `engines.dsh: ^0.4.0-rc.1` | 契约类型与运行时测试使用 DSH `0.4.0-rc.1` 和 Cordis `4.3.0` |
 | Node.js | `>= 24.22.3` | 仅使用标准 ESM |
 | React | `peerDependencies: ^19.3.1` | **必须与宿主共享单一 React 实例**；插件打包时务必将 `react` 保持为 external |
 | 运行时依赖 | 零第三方运行时依赖 | 不依赖任何私有宿主包（禁止引入 `@deepseek-ai/dsh-client-ui-primitives`） |
@@ -31,10 +31,10 @@ npm install dsh-provider-ui
 ```json
 {
   "engines": {
-    "dsh": "^0.3.0-rc.1 || ^0.4.0-alpha.1"
+    "dsh": "^0.4.0-rc.1"
   },
   "dependencies": {
-    "dsh-provider-ui": "^1.4.1"
+    "dsh-provider-ui": "^2.0.0"
   },
   "peerDependencies": {
     "react": "^19.3.1"
@@ -47,11 +47,11 @@ npm install dsh-provider-ui
 | 子路径 | 内容 |
 | --- | --- |
 | `dsh-provider-ui` | 全量公共导出 |
-| `dsh-provider-ui/dsh` | `registerProviderSettings`、`commitDshConfigForm`、`toDshSettingsPathOps`、`registerComposerQuotaSlot`、`registerComposerTopDockSlot`、`registerComposerDockSlot`、`registerTurnTailSlot`、`registerAssistantActionSlot`、`registerModelMenuOptionSlot`、`registerModelMenuPaneSlot`、`registerModelsProviderCardSlot`、`registerModelsFooterSlot`、`registerPluginDetailSectionSlot`、`registerPluginBundleSettingsSlot`、`registerPluginBundleActivationSlot`、`registerPluginDetailBadgeSlot`、`registerPluginDetailActionsSlot`、`registerQuotaNoticeSlot`、DSH 0.3.x/0.4.x 插槽常量与便携服务类型 |
+| `dsh-provider-ui/dsh` | `registerProviderSettings`、`commitDshConfigForm`、`toDshSettingsPathOps`、`registerComposerQuotaSlot`、`registerComposerTopDockSlot`、`registerComposerDockSlot`、`registerTurnTailSlot`、`registerAssistantActionSlot`、`registerModelMenuOptionSlot`、`registerModelMenuPaneSlot`、`registerModelsProviderCardSlot`、`registerModelsFooterSlot`、`registerPluginDetailSectionSlot`、`registerPluginBundleSettingsSlot`、`registerPluginBundleActivationSlot`、`registerPluginDetailBadgeSlot`、`registerPluginDetailActionsSlot`、`registerQuotaNoticeSlot`、DSH 插槽常量与便携服务类型 |
 | `dsh-provider-ui/context` | `UiProvider`、`UiRoot`、`useUi` |
-| `dsh-provider-ui/settings` | `SettingsPage`、`SettingsTabs`、`SettingsGroup`、`SettingsRow`、`PreviewCards`、`DirtyBar` |
+| `dsh-provider-ui/settings` | `AccountCard`、`SettingsPage`、`SettingsTabs`、`SettingsGroup`、`SettingsRow`、`PreviewCards`、`DirtyBar` |
 | `dsh-provider-ui/models` | `ModelList` |
-| `dsh-provider-ui/quota` | `QuotaProgressBar`、`SegmentedQuotaBar`、`ComposerQuotaPill`、`TurnUsageLine`、`resolveQuotaTone` |
+| `dsh-provider-ui/quota` | `QuotaGrid`、`QuotaGroup`、`QuotaProgressBar`、`SegmentedQuotaBar`、`ComposerQuotaPill`、`TurnUsageLine`、`resolveQuotaTone` |
 | `dsh-provider-ui/primitives` | 全部基础原语、分段导航原语、`Popover` / `PopoverItem` / `PopoverDivider` / `Modal` |
 | `dsh-provider-ui/core` | Token 常量、`mountProviderUiStyles`、`motionMs`、浮层定位与缩放、`useOptimisticSettings`、`useCommittedInput`、`useSettingsDraft`、`useStableScrollerGutter` |
 | `dsh-provider-ui/styles.css` | 预构建的 `@layer dpui` 静态样式表 |
@@ -62,7 +62,7 @@ npm install dsh-provider-ui
 
 ### 2.2 接入设置页与插件配置页（`registerProviderSettings`）
 
-`registerProviderSettings` 一次性桥接 DSH `0.3.x / 0.4.x` 的 4 个设置相关插槽，并自动将宿主的 `useDocumentPortal`、`useDocumentViewport`、`useTheme`、`useMobile` 注入 `UiProvider`（可通过 `uiLocale` 显式覆盖 UI BCP-47 语言标签；`locale` 为 DSH 插槽本地化命名空间键）：
+`registerProviderSettings` 一次性桥接 DSH 的 4 个设置相关插槽，并自动将宿主的 `useDocumentPortal`、`useDocumentViewport`、`useTheme`、`useMobile` 注入 `UiProvider`（可通过 `uiLocale` 显式覆盖 UI BCP-47 语言标签；`locale` 为 DSH 插槽本地化命名空间键）：
 
 | 插槽常量 | 槽位名 | 触发条件 | 渲染模式 |
 | --- | --- | --- | --- |
@@ -314,7 +314,7 @@ export function apply(ctx: DshClientContext) {
 
 ### 2.3 接入对话输入框额度胶囊（`registerComposerQuotaSlot`）
 
-`registerComposerQuotaSlot` 会将你的组件注册到 DSH `0.3.x / 0.4.x` 的 `conversation.input.right` 插槽（对话输入栏提交按钮左侧），透传 `sessionId: string`，并自动注入 `portal`、`viewport`、`theme`、`isMobile`。
+`registerComposerQuotaSlot` 会将你的组件注册到 DSH 的 `conversation.input.right` 插槽（对话输入栏提交按钮左侧），透传 `sessionId: string`，并自动注入 `portal`、`viewport`、`theme`、`isMobile`。
 
 ```tsx
 import {
@@ -390,7 +390,7 @@ export function apply(ctx: DshClientContext) {
 
 > **浮层头部自定义**：`Popover`、`Modal` 与 `ComposerQuotaPill` 现均支持 `showClose?: boolean`（默认 `true`，隐藏后仍保留 `Escape`、点击外部 / 遮罩关闭）及 `headerAction?: ReactNode`；`ComposerQuotaPill` 额外支持 `refreshPlacement?: 'footer' | 'header' | 'none'`（默认 `'footer'`），无需再注入 `<style>` 隐藏 `.dp2-overlay-close`。推荐使用简洁组合 `showClose={false} refreshPlacement="header"`（此时刷新按钮自动采用 `subtle` 样式，长标题自动单行省略并保留悬停全称）。
 
-#### 扩展插槽速查表（DSH 0.3.x / 0.4.x）
+#### 扩展插槽速查表
 
 | 辅助函数 | 插槽常量 / 槽位名 | `kind` / `scope` | 典型用途 |
 | --- | --- | --- | --- |
@@ -403,23 +403,16 @@ export function apply(ctx: DshClientContext) {
 | `registerModelsProviderCardSlot` | `MODELS_PROVIDER_CARD_SLOT`（`settings.models.provider-card`） | `keyed` / `root` | 原生「设置 → 模型」卡片内按适配器命名空间扩展 |
 | `registerModelsFooterSlot` | `MODELS_FOOTER_SLOT`（`settings.models.footer`） | `list` / `root` | 「设置 → 模型」列表底部扩展区 |
 | `registerPluginDetailSectionSlot` | `PLUGIN_DETAIL_SECTION_SLOT`（`plugins.detail.section`） | `list` / `root` | 插件 / bundle / 官方项详情页下方区块，无关 subject 返回 `null` |
-| `registerPluginBundleSettingsSlot` | `PLUGIN_BUNDLE_SETTINGS_SLOT`（`plugins.bundle.settings`） | `list` / `root` | DSH 0.4+ bundle 详情页附加设置区（位于自身配置之后、组件行之前），无关 subject 返回 `null` |
+| `registerPluginBundleSettingsSlot` | `PLUGIN_BUNDLE_SETTINGS_SLOT`（`plugins.bundle.settings`） | `list` / `root` | bundle 详情页附加设置区（位于自身配置之后、组件行之前），无关 subject 返回 `null` |
 | `registerPluginBundleActivationSlot` | `PLUGIN_BUNDLE_ACTIVATION_SLOT`（`plugins.bundle.activation`） | `keyed` / `root` | 用户启用 bundle 后弹出的引导条（按 npm 包名寻址，提供 `onDismiss` / `onOpenDetails`） |
 | `registerPluginDetailBadgeSlot` | `PLUGIN_DETAIL_BADGE_SLOT`（`plugins.detail.badge`） | `list` / `root` | 插件详情页标题旁的状态徽标（位于版本/beta/异常标签之后），无关 subject 返回 `null` |
 | `registerPluginDetailActionsSlot` | `PLUGIN_DETAIL_ACTIONS_SLOT`（`plugins.detail.actions`） | `list` / `root` | 插件详情页头部快捷操作按钮（位于原生开关与卸载之前），无关 subject 返回 `null` |
 | `registerQuotaNoticeSlot` | `QUOTA_NOTICE_SLOT`（`shell.quota-notice`） | `chain` / `root` | 全局配额失败提示链，通过 `select(owner)` 返回非 `null` 值认领并作为 `matched` 传入 |
 
-#### DSH 0.4.0 迁移与协作注意事项
+#### DSH 插槽与服务协作
 
-1. **版本范围声明**：在 DSH `0.4.0-alpha.1+` 上运行插件时，`package.json` 的 `engines.dsh` 须覆盖 `0.4.0-alpha.1`（如 `"^0.3.0-rc.1 || ^0.4.0-alpha.1"`），仅写 `^0.3.0-rc.1` 会被新版本以 `incompatible-version` 拒载。
-2. **Cordis 4.2.2 变更**：
-   - 关联服务键名已从 `.` 迁移为 `:`（如 `remote:<namespace>`、`connection:authentication`、`uiSession:sessionStatus`），JavaScript 属性访问仍保持 `ctx.remote.<namespace>` 不变。
-   - `ctx.on()` / `ctx.once()` 第三参数不再接受布尔值 `true` 作为 `prepend` 简写，须传入 `{ prepend: true }`。
-3. **与 `ctx.connectorAccounts` 的槽位互斥**：DSH 0.4.0 新增 `@deepseek-ai/dsh-client-ui-connector-account` 后，若插件在 Host 侧携带 `packageName` 注册账号，宿主会自动占用该包的 `plugins.bundle.config`、`plugins.bundle.activation` 与 `plugins.detail.badge`。由于 `plugins.bundle.config` 是 `keyed` 槽位，同一 bundle 不可同时给 `registerProviderSettings` 传入同名 `bundleKey`（请改用 `rowKey`、`registerPluginBundleSettingsSlot` 或 `settings.section`）。
-4. **插件变更与跨页跳转服务**：`dsh-provider-ui/dsh` 导出了 `DshPluginChangesService`（`ctx.pluginChanges.bundle(pkg)`，用于在 bundle 重载期间暂停轮询）与 `DshPluginNavigationService`（`ctx.pluginNavigation.openBundle(pkg)`，用于从额度胶囊或提示条跳转到插件配置页）的便携类型投影。
-5. **DSH `0.4.0-alpha.2` 变更提示**：
-   - `dsh-provider-ui` 的 19 个插槽契约、40 个官方主题 Token 与 `ConfigPageForm` 在 `0.4.0-alpha.2` 下零破坏性变更；`TurnUsageLine` 已显式声明 `user-select: text` 以兼容宿主 `TurnTailNodeView` 新增的 `user-select: none`。
-   - 若下游 Provider 插件自身在 Host/Client 侧注入了定时服务，需按官方指南将 `timer` / `ctx.timer` 迁移至 `std:timer` / `ctx.std.timer`；若使用 `conversation.view` 滚动标记，需改写至最近的 `[data-conversation-scroll]` 祖先元素。
+1. **与 `ctx.connectorAccounts` 的槽位互斥**：若插件在 Host 侧携带 `packageName` 注册账号，宿主会自动占用该包的 `plugins.bundle.config`、`plugins.bundle.activation` 与 `plugins.detail.badge`。由于 `plugins.bundle.config` 是 `keyed` 槽位，同一 bundle 不可同时给 `registerProviderSettings` 传入同名 `bundleKey`（请改用 `rowKey`、`registerPluginBundleSettingsSlot` 或 `settings.section`）。
+2. **插件变更与跨页跳转服务**：`dsh-provider-ui/dsh` 导出了 `DshPluginChangesService`（`ctx.pluginChanges.bundle(pkg)`，用于在 bundle 重载期间暂停轮询）与 `DshPluginNavigationService`（`ctx.pluginNavigation.openBundle(pkg)`，用于从额度胶囊或提示条跳转到插件配置页）的便携类型投影。
 
 #### 纯展示每轮用量行（`TurnUsageLine`）
 
@@ -434,7 +427,7 @@ import {
 
 function MyTurnUsage({ turn, seq }: DshTurnTailSlotProps) {
   // 零 DSH 包依赖时可用 readTurnTailData(turn) 安全读取内置 'turn-tail'（tokenUsage / routes 可能为空）；
-  // 若已 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'，也可直接用真实 TurnLocation 调用 turn.data.get('turn-tail')。
+  // 也可直接调用 turn.data.get('turn-tail')，无需引入宿主包。
   const tail = readTurnTailData(turn);
   const total = tail?.tokenUsage?.totalTokens;
   return (
@@ -545,6 +538,10 @@ function CustomSlotPanel(props: DshStandardSlotProps) {
 4. **不要绕过 `UiRoot` 强行硬写 `theme="light"` 或 `theme="dark"`**：除非刻意做与宿主相反的局部预览块，否则保持 `theme` 与宿主一致（`registerProviderSettings` / `registerComposerQuotaSlot` 默认已对齐），这样外部主题在 `body` 上声明的变量才能零障碍穿透。
 
 ---
+
+### 账号卡片与插件视觉规范
+
+参阅[账号卡片设计指南](./ACCOUNT_DESIGN.md)：包含宽窄屏实图、单余额和多分组示例、信息层级、操作收纳与验收清单。库只提供布局与展示，账号状态、字段选择、业务操作和本地化由插件决定。
 
 ## 三、主题 / 外观类插件适配指南
 
@@ -710,7 +707,7 @@ body[data-ds-dark-theme] {
 ### Provider 插件上线前自检
 
 - [ ] `package.json` 中 `react` 为 `peerDependencies`（未打进客户端 bundle），与宿主共享同一 React 实例。
-- [ ] `engines.dsh` 与 `^0.3.0-rc.1 || ^0.4.0-alpha.1`（或目标运行版本）兼容，源码零引入 `@deepseek-ai/dsh-client-ui-primitives`。
+- [ ] `engines.dsh` 声明为 `^0.4.0-rc.1`，源码零引入 `@deepseek-ai/dsh-client-ui-primitives`。
 - [ ] 同时注册 `settings.section` 与 `plugins.bundle.config` / `plugins.row.config` 时，组件已按 `DshSettingsPageProps` 兼容无 `close` 的内嵌模式。
 - [ ] 表单输入若可能包含中文/日文/韩文，已使用 `useCommittedInput` 或受控草稿 `useSettingsDraft`，不打断输入法组合。
 - [ ] 额度展示在 `0%`、未知（`null`）、过期（`stale`）、禁用（`disabled`）四种状态下视觉语义区分清晰。

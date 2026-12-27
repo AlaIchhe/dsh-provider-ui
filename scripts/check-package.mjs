@@ -35,6 +35,7 @@ try {
   assert.equal(realpathSync(pkgPath), path.join(installed, 'package.json'));
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
   assert.equal(pkg.version, manifest.version);
+  assert.equal(pkg.engines.dsh, `^${pkg.devDependencies['@deepseek-ai/dsh-client-ui-slots']}`);
   assert.deepEqual(pkg.exports, manifest.exports);
   assert.ok(pkg.peerDependencies?.react, 'React must be a peer');
   assert.equal(pkg.dependencies?.react, undefined);
@@ -55,6 +56,7 @@ try {
   const styles = readFileSync(css, 'utf8');
   assert.match(styles, /@layer dpui\b/);
   assert.match(styles, /\.dp2-button\b/);
+  assert.match(styles, /\.dp2-account\b/);
 
   // Type-check imports with consumer resolution, then execute the compiled ESM
   // from this same directory so Node exercises the published export map too.
@@ -76,6 +78,9 @@ try {
     ${imports.join('\n')}
     import { createElement, type ReactElement } from 'react';
     import { Button, PROVIDER_UI_STYLES } from 'dsh-provider-ui';
+    import { AccountCard } from 'dsh-provider-ui/settings';
+    import { QuotaGrid, QuotaGroup } from 'dsh-provider-ui/quota';
+    createElement(AccountCard, { title: 'Studio' }, createElement(QuotaGrid, null, createElement(QuotaGroup, { title: 'Limits' })));
     const button: ReactElement = createElement(Button, { variant: 'primary' }, 'Save');
     if (!button || PROVIDER_UI_STYLES !== ${JSON.stringify(styles)}) throw new Error('Invalid UI or CSS');
     ${checks.join('\n')}

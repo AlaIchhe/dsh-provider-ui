@@ -1,3 +1,4 @@
+export { AccountCard, type AccountCardProps } from './AccountCard.js';
 export { DirtyBar, type DirtyBarProps } from './DirtyBar.js';
 export { PreviewCards, type PreviewCardOption, type PreviewCardsProps } from './PreviewCards.js';
 export { SettingsGroup, type SettingsGroupProps } from './SettingsGroup.js';

@@ -14,6 +14,7 @@ const layerFiles = {
     'src/primitives/navigation/navigation.css',
     'src/primitives/overlay/overlay.css',
     'src/patterns/settings/settings.css',
+    'src/patterns/settings/account.css',
     'src/patterns/models/models.css',
     'src/patterns/quota/quota.css',
   ],

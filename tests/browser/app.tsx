@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Accounts } from './Accounts.js';
 import { createDocumentPortal } from '@deepseek-ai/dsh-client-ui-renderer/src/client/document-portal.tsx';
 import {
   Button, ComposerQuotaPill, EmptyState, MenuDivider, MenuGroup, MenuItem, MenuRadioItem,
@@ -78,6 +79,7 @@ function BrowserHarness() {
                   </MenuGroup>
                   <MenuDivider />
                 </div>
+                <Accounts />
               </div>
             ) },
             { id: 'advanced', label: 'Advanced', content: 'Advanced content' },

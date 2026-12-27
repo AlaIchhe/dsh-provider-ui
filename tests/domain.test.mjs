@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React, { act } from 'react';
 import {
+  AccountCard,
   ComposerQuotaPill,
   ModelList,
+  QuotaGrid,
+  QuotaGroup,
   QuotaProgressBar,
   SegmentedQuotaBar,
   TurnUsageLine,
@@ -11,6 +14,31 @@ import {
   resolveQuotaTone,
 } from '../dist/index.js';
 import { withDom } from './dom.mjs';
+
+test('AccountCard composes independent actions and labelled quota groups without built-in account policy', async () => {
+  await withDom(async ({ container, root }) => {
+    const h = React.createElement;
+    let clicks = 0;
+    await act(async () => root.render(h(UiProvider, null,
+      h(AccountCard, { title: 'Studio', subtitle: 'team@example.com',
+        actions: h('button', { onClick: () => clicks++ }, 'Choose'), footer: 'Updated' },
+      h(QuotaGrid, null, h(QuotaGroup, { title: 'Credits' },
+        h(QuotaProgressBar, { label: 'Remaining', percent: 0.224 }),
+        h(QuotaProgressBar, { label: 'Points', percent: 0.224, valueText: '4.48 / 2,000' })))),
+      h(AccountCard, { title: 'Personal' }))));
+    const [card, bare] = container.querySelectorAll('article');
+    for (const node of [card, bare, card.querySelector('[role=group]')]) {
+      assert.ok(node.querySelector('[id]').id === node.getAttribute('aria-labelledby'));
+    }
+    assert.notEqual(card.getAttribute('aria-labelledby'), bare.getAttribute('aria-labelledby'));
+    assert.equal(bare.textContent, 'Personal');
+    assert.equal(card.querySelector('.dp2-account-footer').textContent, 'Updated');
+    card.querySelector('button').click();
+    assert.equal(clicks, 1);
+    assert.equal(card.querySelector('[role=progressbar]').getAttribute('aria-valuenow'), '0.224');
+    assert.deepEqual([...card.querySelectorAll('.dp2-quota-bar-value')].map(el => el.textContent), ['<1%', '4.48 / 2,000']);
+  });
+});
 
 test('resolveQuotaTone distinguishes 0% error from unknown, disabled, and stale', () => {
   assert.equal(resolveQuotaTone(0), 'error');

@@ -1,3 +1,26 @@
+.dp2-quota-grid {
+  display: grid;
+  /* Two columns at most; a lone group fills the available width. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(18em, 50% - 12px)), 1fr));
+  gap: 18px 24px;
+  min-width: 0;
+  font-size: var(--dpui-fs-sm);
+}
+
+.dp2-quota-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dp2-quota-group-title {
+  font-size: var(--dpui-fs-sm);
+  font-weight: 600;
+  color: var(--dpui-text);
+}
+
 /* Progress bars */
 .dp2-quota-bar,
 .dp2-segmented-quota {
@@ -32,7 +55,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  text-align: end;
   color: var(--dpui-muted);
   font-variant-numeric: tabular-nums;
 }

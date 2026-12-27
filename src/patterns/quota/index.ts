@@ -1,5 +1,9 @@
 export {
   ComposerQuotaPill,
+  QuotaGrid,
+  QuotaGroup,
+  type QuotaGridProps,
+  type QuotaGroupProps,
   QuotaProgressBar,
   SegmentedQuotaBar,
   TurnUsageLine,

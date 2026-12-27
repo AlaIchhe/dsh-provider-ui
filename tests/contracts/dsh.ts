@@ -1,4 +1,4 @@
-// Compile against DSH ^0.4.0-alpha.1 (verified on 0.4.0-alpha.2) client packages. Only the portable projection ships.
+// Compile against the pinned DSH client packages. Only the portable projection ships.
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client';
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client';
 import type {} from '@deepseek-ai/dsh-client-ui-responsive/client';
@@ -206,6 +206,10 @@ registerModelsFooterSlot(ctx, { id: 'footer', inject: () => ({}) }, () => null);
 registerTurnTailSlot(ctx, { id: 'tail', inject: id => ({ id }) }, props => {
   props.openFile('/tmp/example');
   const data = readTurnTailData(props.turn);
+  props.turn.data.get('turn-tail') satisfies typeof data;
+  props.turn.data.source('turn-tail').getSnapshot() satisfies typeof data;
+  // @ts-expect-error Only declared turn data keys are valid.
+  props.turn.data.get('unknown-key');
   void data?.tokenUsage?.routes?.[0]?.provider;
   void props.seq;
   return null;

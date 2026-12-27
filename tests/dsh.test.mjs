@@ -569,7 +569,6 @@ test('readTurnTailData reads built-in turn-tail data safely without Conversation
   assert.deepEqual(readTurnTailData(turn), sample);
   assert.deepEqual(seenKeys, ['turn-tail']);
   assert.equal(readTurnTailData({ ...turn, data: { get: () => undefined, source: turn.data.source } }), undefined);
-  assert.equal(readTurnTailData({ ...turn, data: undefined }), undefined);
 });
 
 test('toDshSettingsPathOps and commitDshConfigForm map patches to DSH path ops and respect writable/revision', async () => {

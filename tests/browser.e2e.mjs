@@ -276,6 +276,32 @@ async function run() {
     assert.equal(inlineRowReport.selectW, 110, JSON.stringify(inlineRowReport));
     assert.equal(inlineRowReport.menuItemH, 34, JSON.stringify(inlineRowReport));
 
+    const account = page.locator('#accounts article').first();
+    await account.evaluate(el => {
+      el.querySelector('.dp2-account-subtitle').textContent = 'long-identifier'.repeat(12);
+    });
+    for (const [width, columns] of [[640, 2], [320, 1]]) {
+      const layout = await account.evaluate((el, cardWidth) => {
+        el.style.width = `${cardWidth}px`;
+        const [first, second] = el.querySelectorAll('.dp2-quota-group');
+        const subtitle = el.querySelector('.dp2-account-subtitle');
+        return {
+          columns: first.offsetTop === second.offsetTop ? 2 : 1,
+          clipped: subtitle.scrollWidth > subtitle.clientWidth,
+          overflow: el.scrollWidth > el.clientWidth,
+          actions: el.querySelector('.dp2-account-actions').getBoundingClientRect().right <= el.getBoundingClientRect().right,
+        };
+      }, width);
+      assert.deepEqual(layout, { columns, clipped: true, overflow: false, actions: true });
+    }
+    const compact = await page.locator('#accounts article').last().evaluate(el => {
+      el.style.width = '320px';
+      const identity = el.querySelector('.dp2-account-identity').getBoundingClientRect();
+      const actions = el.querySelector('.dp2-account-actions').getBoundingClientRect();
+      return actions.top < identity.bottom && actions.left >= identity.right;
+    });
+    assert.ok(compact, 'Short actions without status should share the identity row');
+
     await page.click('[role="tab"]:has-text("General")');
 
     // 3. SettingsRow hairline dividers, disabled sub-row note legibility, and visual baseline invariants
